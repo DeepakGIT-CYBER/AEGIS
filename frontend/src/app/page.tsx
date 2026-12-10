@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck, Activity, GitCommitHorizontal, ShieldAlert } from "lucide-react";
+import { RefreshCw, ShieldCheck, Activity, GitCommitHorizontal, ShieldAlert, Database, Lock } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
@@ -58,6 +58,18 @@ export default function AegisPage() {
   const [candidateText, setCandidateText] = useState("Routine check-in within scope");
   const [boundaryResult, setBoundaryResult] = useState("Not evaluated yet");
   const [consentGranted, setConsentGranted] = useState(false);
+
+  // Simulated Memory & Protocol Immutability state
+  const [memoryCategory, setMemoryCategory] = useState("preference");
+  const [memoryContent, setMemoryContent] = useState("Prefers concise check-ins");
+  const [memoryId, setMemoryId] = useState("");
+  const [memoryPatchContent, setMemoryPatchContent] = useState("Updated preference note");
+  const [memoryResult, setMemoryResult] = useState("No memory operation yet");
+
+  const [protocolId, setProtocolId] = useState("proto-001");
+  const [protocolPatchNote, setProtocolPatchNote] = useState("Attempt protocol mutation");
+  const [protocolResult, setProtocolResult] = useState("No protocol check yet");
+
   const [status, setStatus] = useState("Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite.");
 
   const actorHeaders = {
@@ -117,6 +129,8 @@ export default function AegisPage() {
         setSessionId(sess.id);
         setSessionState(sess.state || sess.status || "CREATED");
         setBoundaryResult("Not evaluated yet");
+        setMemoryId("");
+        setMemoryResult("No memory operation yet");
       }
 
       setStatus(`Live SQLite study ready • Project ${proj.id.slice(0, 8)} • Consent GRANTED`);
@@ -183,6 +197,93 @@ export default function AegisPage() {
       const outcome = typeof data === "string" ? data : JSON.stringify(data ?? "EVALUATED");
       setBoundaryResult(outcome);
       setStatus("Boundary evaluation recorded");
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function createSessionMemory() {
+    if (!sessionId) {
+      setStatus("Bootstrap a live study first to create simulated memory.");
+      return;
+    }
+    if (!memoryCategory.trim() || !memoryContent.trim()) {
+      setStatus("Enter both memory category and content.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/memories`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify({
+          category: memoryCategory.trim(),
+          content: memoryContent.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Memory creation failed");
+        setMemoryResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Memory create failed (${res.status}): ${msg}`);
+        return;
+      }
+      if (data && typeof data === "object" && "id" in data && data.id) {
+        setMemoryId(String(data.id));
+      }
+      setMemoryResult(typeof data === "string" ? data : JSON.stringify(data ?? "CREATED"));
+      setStatus("Simulated memory stored");
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function patchMemoryRecord() {
+    const targetId = memoryId.trim();
+    if (!targetId) {
+      setStatus("Enter or create a Memory ID before patching.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/memories/${targetId}`, {
+        method: "PATCH",
+        headers: actorHeaders,
+        body: JSON.stringify({ content: memoryPatchContent.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Memory update failed");
+        setMemoryResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Memory update returned ${res.status}: ${msg}`);
+        return;
+      }
+      setMemoryResult(typeof data === "string" ? data : JSON.stringify(data ?? "UPDATED"));
+      setStatus(`Memory ${targetId.slice(0, 8)} updated`);
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function patchProtocolImmutability() {
+    const targetProto = protocolId.trim();
+    if (!targetProto) {
+      setStatus("Enter a Protocol ID to check immutability.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/protocols/${targetProto}`, {
+        method: "PATCH",
+        headers: actorHeaders,
+        body: JSON.stringify({ note: protocolPatchNote.trim() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Protocol immutable");
+        setProtocolResult(`Protected (${res.status}): ${msg}`);
+        setStatus(`Protocol PATCH returned ${res.status}: ${msg}`);
+        return;
+      }
+      setProtocolResult(typeof data === "string" ? data : JSON.stringify(data ?? "UPDATED"));
+      setStatus(`Protocol ${targetProto} response recorded`);
     } catch {
       setStatus("Backend unreachable on 127.0.0.1:8000");
     }
@@ -307,6 +408,90 @@ export default function AegisPage() {
               Latest boundary result: <span className="text-[#F4F7FB] font-semibold">{boundaryResult}</span>
             </p>
           </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold text-sm flex items-center gap-1.5">
+            <Database className="w-4 h-4 text-[#35C6D8]" /> Simulated Memory (`/memories`)
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={memoryCategory}
+              onChange={(e) => setMemoryCategory(e.target.value)}
+              placeholder="Memory category"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+            <input
+              value={memoryContent}
+              onChange={(e) => setMemoryContent(e.target.value)}
+              placeholder="Memory content"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={createSessionMemory}
+            className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#0B1220] font-bold"
+          >
+            Create Session Memory
+          </button>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-slate-800 pt-3">
+            <input
+              value={memoryId}
+              onChange={(e) => setMemoryId(e.target.value)}
+              placeholder="Memory ID"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700 font-mono"
+            />
+            <input
+              value={memoryPatchContent}
+              onChange={(e) => setMemoryPatchContent(e.target.value)}
+              placeholder="Updated content"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={patchMemoryRecord}
+            className="px-4 py-2 rounded-lg bg-[#111C2E] border border-slate-700 hover:border-[#35C6D8] font-semibold"
+          >
+            Patch Memory
+          </button>
+          <p className="text-[#A9B7C9] break-all">
+            Memory response: <span className="text-[#F4F7FB] font-semibold">{memoryResult}</span>
+          </p>
+        </div>
+
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold text-sm flex items-center gap-1.5">
+            <Lock className="w-4 h-4 text-[#8B7CFF]" /> Protocol Immutability (`/protocols/[protocol_id]`)
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={protocolId}
+              onChange={(e) => setProtocolId(e.target.value)}
+              placeholder="Protocol ID"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700 font-mono"
+            />
+            <input
+              value={protocolPatchNote}
+              onChange={(e) => setProtocolPatchNote(e.target.value)}
+              placeholder="Patch note"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={patchProtocolImmutability}
+            className="px-4 py-2 rounded-lg bg-[#111C2E] border border-slate-700 hover:border-[#8B7CFF] font-semibold"
+          >
+            Test Protocol Patch
+          </button>
+          <p className="text-[#A9B7C9] break-all">
+            Protocol response: <span className="text-[#F4F7FB] font-semibold">{protocolResult}</span>
+          </p>
         </div>
       </div>
     </div>
