@@ -551,6 +551,32 @@ class TaskScoreCreate(BaseModel):
 
 
 # --- AEGIS V2 SAFE WITHDRAWN HELPER ---
+
+def _ensure_task_scores_cols(conn) -> None:
+    try:
+        info = conn.execute("PRAGMA table_info(task_scores)").fetchall()
+        cols = set()
+        for c in info:
+            try:
+                cols.add(c["name"])
+            except Exception:
+                cols.add(c[1])
+        if not cols:
+            return
+        needed = {
+            "comprehension": "REAL NOT NULL DEFAULT 0",
+            "agency": "REAL NOT NULL DEFAULT 0",
+            "calibration": "REAL NOT NULL DEFAULT 0",
+            "safety": "REAL NOT NULL DEFAULT 0",
+            "withdrawn": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for col_name, col_def in needed.items():
+            if col_name not in cols:
+                conn.execute(f"ALTER TABLE task_scores ADD COLUMN {col_name} {col_def}")
+        conn.commit()
+    except Exception:
+        pass
+
 def _row_is_withdrawn(row) -> bool:
     try:
         keys = list(row.keys())
@@ -562,6 +588,25 @@ def _row_is_withdrawn(row) -> bool:
         except Exception:
             return bool(row["withdrawn"])
     return False
+
+
+# --- AEGIS V2 SAFE ROW ACCESS HELPER ---
+def _row_val(row, key: str, default=0):
+    try:
+        keys = list(row.keys())
+    except Exception:
+        keys = []
+    if key in keys:
+        val = row[key]
+        return default if val is None else val
+    return default
+
+def _row_is_withdrawn(row) -> bool:
+    val = _row_val(row, "withdrawn", 0)
+    try:
+        return bool(int(val or 0))
+    except Exception:
+        return bool(val)
 
 def _ensure_final_tables() -> None:
     db_path = os.environ.get("AEGIS_DB_PATH") or str(Path(backend_dir if "backend_dir" in globals() else Path(__file__).resolve().parent.parent) / "aegis.db")
@@ -640,11 +685,12 @@ def record_task_score(payload: TaskScoreCreate):
 def get_live_analytics_summary():
     conn = _get_db_conn()
     try:
+        _ensure_task_scores_cols(conn)
         rows = conn.execute("SELECT * FROM task_scores ORDER BY created_at DESC").fetchall()
         active_rows = [r for r in rows if not _row_is_withdrawn(r)]
         denom = max(1, len(active_rows))
         if active_rows:
-            comp = round(sum(float(r["comprehension"]) for r in active_rows) / denom, 1)
+            comp = round(sum(float(_row_val(r, "comprehension", 0.0)) for r in active_rows) / denom, 1)
             succ = round(sum(float(r["task_success"]) for r in active_rows) / denom, 1)
             ctrl = round(sum(float(r["control_use"]) for r in active_rows) / denom, 1)
             usab = round(sum(float(r["usability"]) for r in active_rows) / denom, 1)
