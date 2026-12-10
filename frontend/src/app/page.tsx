@@ -140,7 +140,7 @@ export default function AegisPremiumWorkbenchPage() {
   const [protocolPatchNote, setProtocolPatchNote] = useState("Attempt protocol mutation");
   const [protocolResult, setProtocolResult] = useState("No protocol check yet");
 
-  const [protocolVersionId, setProtocolVersionId] = useState("v1.0 - Integrated Controls");
+  const [protocolVersionId, setProtocolVersionId] = useState("v1.0");
   const [conditionLabel, setConditionLabel] = useState("Integrated Controls");
   const [conventionalChecked, setConventionalChecked] = useState(true);
   const [integratedChecked, setIntegratedChecked] = useState(true);
