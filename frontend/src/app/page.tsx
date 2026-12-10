@@ -57,6 +57,55 @@ const INITIAL_PROPOSALS: ProposalItem[] = [
   },
 ];
 
+function AegisProfileHeroArtwork() {
+  return (
+    <div className="relative rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-[#0B1933] via-[#0E1E3E] to-[#081022] p-4 overflow-hidden">
+      <svg viewBox="0 0 460 190" className="w-full h-44" aria-label="AEGIS neural profile and shield visual">
+        <defs>
+          <linearGradient id="aegisGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#818CF8" stopOpacity="0.7" />
+          </linearGradient>
+        </defs>
+        <circle cx="88" cy="92" r="56" fill="none" stroke="#1E3A66" strokeDasharray="4 4" />
+        <path
+          d="M84 42 C60 42, 46 60, 48 84 C49 95, 42 103, 44 110 C46 115, 53 116, 54 123 C55 133, 64 140, 76 140 L94 140"
+          fill="none"
+          stroke="url(#aegisGlow)"
+          strokeWidth="2.5"
+        />
+        <circle cx="72" cy="80" r="3" fill="#38BDF8" />
+        <circle cx="88" cy="68" r="2.5" fill="#818CF8" />
+        <circle cx="82" cy="104" r="2.5" fill="#38BDF8" />
+        <line x1="72" y1="80" x2="88" y2="68" stroke="#38BDF8" strokeOpacity="0.6" />
+        <line x1="72" y1="80" x2="82" y2="104" stroke="#818CF8" strokeOpacity="0.6" />
+
+        <path
+          d="M230 34 L274 52 L274 102 C274 132 254 152 230 162 C206 152 186 132 186 102 L186 52 Z"
+          fill="#112447"
+          stroke="#38BDF8"
+          strokeWidth="2.2"
+        />
+        <circle cx="230" cy="82" r="11" fill="none" stroke="#A5F3FC" strokeWidth="2" />
+        <path d="M210 116 C214 102, 246 102, 250 116" fill="none" stroke="#A5F3FC" strokeWidth="2" />
+
+        <text x="302" y="76" fill="#F8FAFC" fontSize="26" fontWeight="700" letterSpacing="2">
+          AEGIS
+        </text>
+        <text x="302" y="100" fill="#CBD5E1" fontSize="12">
+          Citizen-Centred AI Research &amp;
+        </text>
+        <text x="302" y="116" fill="#CBD5E1" fontSize="12">
+          Evaluation Platform
+        </text>
+        <text x="302" y="144" fill="#67E8F9" fontSize="11" fontWeight="600">
+          Research • Evaluate • Empower
+        </text>
+      </svg>
+    </div>
+  );
+}
+
 function RingMetricCard({
   label,
   value,
@@ -148,7 +197,6 @@ export default function AegisWorkbenchPage() {
   const [litQuery, setLitQuery] = useState<string>("");
   const [analyticsRange, setAnalyticsRange] = useState<string>("Last 30 Days");
 
-  // Sign-in state (strict check so wrong passwords do not silently pass)
   const [signInEmail, setSignInEmail] = useState<string>(VALID_DEMO_EMAIL);
   const [signInPassword, setSignInPassword] = useState<string>(VALID_DEMO_PASSWORD);
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -157,7 +205,6 @@ export default function AegisWorkbenchPage() {
   const [actorId, setActorId] = useState<string>("res-01");
   const [actorRole, setActorRole] = useState<string>("researcher");
 
-  // Live SQLite study state
   const [studyName, setStudyName] = useState<string>("CCAI Safer Digital Futures Study");
   const [pseudonymCode, setPseudonymCode] = useState<string>("PS-101");
   const [projectId, setProjectId] = useState<string>("");
@@ -169,13 +216,11 @@ export default function AegisWorkbenchPage() {
     "Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite."
   );
 
-  // Transition & boundary evaluation state
   const [transitionAction, setTransitionAction] = useState<string>("consent");
   const [transitionNote, setTransitionNote] = useState<string>("Record participant consent on session");
   const [boundaryText, setBoundaryText] = useState<string>("Routine check-in within scope");
   const [boundaryResult, setBoundaryResult] = useState<string>("Boundary result: Not evaluated yet");
 
-  // Memory & Control state
   const [simulatedMemory, setSimulatedMemory] = useState<string>(
     "User enjoys hiking, prefers nature and lives in Bristol."
   );
@@ -187,7 +232,6 @@ export default function AegisWorkbenchPage() {
     "10 Dec 10:26 — Correction applied",
   ]);
 
-  // Experiment Studio & Rubric Task Scoring (le=2 per dimension)
   const [protocolVersionLabel, setProtocolVersionLabel] = useState<string>("v1.0 - Integrated Controls");
   const [condConventional, setCondConventional] = useState<boolean>(true);
   const [condIntegrated, setCondIntegrated] = useState<boolean>(true);
@@ -200,7 +244,6 @@ export default function AegisWorkbenchPage() {
   const [scoreNotes, setScoreNotes] = useState<string>("Clear safety alignment and task completion");
   const [scoreOutcome, setScoreOutcome] = useState<string>("No task score submitted yet.");
 
-  // Companion Lab & Ollama bridge state
   const [companionInput, setCompanionInput] = useState<string>("");
   const [companionTurns, setCompanionTurns] = useState<Array<{ role: "COMPANION" | "USER"; text: string }>>([
     { role: "COMPANION", text: "Hello! I'm your AI companion. How are you doing today?" },
@@ -209,20 +252,20 @@ export default function AegisWorkbenchPage() {
   ]);
   const [sessionStep, setSessionStep] = useState<number>(1);
   const [ollamaUrl, setOllamaUrl] = useState<string>("http://127.0.0.1:11434");
-  const [ollamaModel, setOllamaModel] = useState<string>("llama3.2");
+  const [ollamaModel, setOllamaModel] = useState<string>("llama3.2:1b");
   const [ollamaPrompt, setOllamaPrompt] = useState<string>(
-    "Summarize safe boundary check for an AI companion."
+    "How does AEGIS handle consent, memory correction, and boundary safety?"
   );
   const [ollamaReply, setOllamaReply] = useState<string>(
-    "Ready to connect to local/remote Ollama endpoint."
+    "Ready to query RAG + Ollama endpoint (/api/v1/ai/rag-chat)."
   );
+  const [ragDocTitle, setRagDocTitle] = useState<string>("");
+  const [ragDocText, setRagDocText] = useState<string>("");
 
-  // Analytics & Export state
   const [analyticsSummaryText, setAnalyticsSummaryText] = useState<string>("No analytics loaded yet");
   const [exportFormat, setExportFormat] = useState<string>("json");
   const [exportSummaryText, setExportSummaryText] = useState<string>("No export triggered yet");
 
-  // Citizen Co-Design state
   const [proposals, setProposals] = useState<ProposalItem[]>(INITIAL_PROPOSALS);
   const [selectedProposalId, setSelectedProposalId] = useState<string>("prop-1");
   const [newProposalTitle, setNewProposalTitle] = useState<string>("");
@@ -553,26 +596,44 @@ export default function AegisWorkbenchPage() {
     setCompanionInput("");
   };
 
-  const handleRunOllamaProbe = async () => {
-    setOllamaReply("Querying Ollama endpoint...");
+  const handleIndexRagDoc = async () => {
+    if (!ragDocText.trim()) return;
     try {
-      const res = await fetch(`${ollamaUrl.replace(/\/+$/, "")}/api/generate`, {
+      const res = await fetch(`${API_BASE}/api/v1/ai/index`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: ollamaModel.trim() || "llama3.2",
-          prompt: ollamaPrompt.trim() || "Hello",
-          stream: false,
+          title: ragDocTitle.trim() || "Research Context",
+          text: ragDocText.trim(),
         }),
       });
-      if (!res.ok) {
-        setOllamaReply(`Ollama returned HTTP ${res.status}. Ensure Ollama is running and CORS allows this origin.`);
-        return;
+      if (res.ok) {
+        const data = await res.json();
+        setOllamaReply(`Indexed "${data?.indexed?.title}" into RAG store (total docs: ${data?.total_documents}).`);
+        setRagDocTitle("");
+        setRagDocText("");
       }
-      const data = await res.json();
-      setOllamaReply(String(data?.response ?? "Response received from Ollama."));
     } catch {
-      setOllamaReply("Could not reach Ollama (check if Ollama service is running on port 11434).");
+      setOllamaReply("Failed to index document into RAG endpoint.");
+    }
+  };
+
+  const handleRunOllamaProbe = async () => {
+    setOllamaReply("Running RAG retrieval + Ollama inference...");
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/ai/rag-chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: ollamaPrompt.trim() || "Summarize safe boundary check for an AI companion.",
+          model: ollamaModel.trim() || "llama3.2:1b",
+          ollama_url: ollamaUrl.trim() || "http://127.0.0.1:11434",
+        }),
+      });
+      const data = await res.json();
+      setOllamaReply(`[${data?.provider || "ai"} • ${data?.model || ollamaModel}] ${String(data?.answer ?? "")}`);
+    } catch {
+      setOllamaReply("Could not reach /api/v1/ai/rag-chat on FastAPI backend.");
     }
   };
 
@@ -614,23 +675,11 @@ export default function AegisWorkbenchPage() {
         </header>
 
         <main className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-8">
-          <section className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#101D34] border border-slate-800">
-              <span className="text-cyan-400 font-bold">🛡 AEGIS</span>
-            </div>
-            <h1 className="text-4xl md:text-5xl font-bold leading-tight">
-              Citizen-Centred AI Research &amp; Evaluation Platform
-            </h1>
-            <p className="text-[#A9B7C9] text-base md:text-lg max-w-xl">
-              Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions.
+          <section className="lg:col-span-7 space-y-4">
+            <AegisProfileHeroArtwork />
+            <p className="text-[#A9B7C9] text-sm md:text-base max-w-xl">
+              Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions with RAG, local LLM/Ollama, and SQLite auditability.
             </p>
-            <div className="flex items-center gap-3 text-sm font-medium text-cyan-300">
-              <span>Research</span>
-              <span>•</span>
-              <span>Evaluate</span>
-              <span>•</span>
-              <span>Empower</span>
-            </div>
           </section>
 
           <section className="lg:col-span-5 bg-[#101D34] border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl space-y-4">
@@ -1188,7 +1237,7 @@ export default function AegisWorkbenchPage() {
 
               <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-sm">Local / Remote LLM Bridge (Ollama)</h3>
+                  <h3 className="font-semibold text-sm">RAG Knowledge Index + Ollama LLM Bridge</h3>
                   <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] text-xs font-semibold">
                     {ollamaModel}
                   </span>
@@ -1203,15 +1252,36 @@ export default function AegisWorkbenchPage() {
                   <input
                     value={ollamaModel}
                     onChange={(e) => setOllamaModel(e.target.value)}
-                    placeholder="Model (e.g. llama3.2)"
+                    placeholder="Model (e.g. llama3.2:1b)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                   />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  <input
+                    value={ragDocTitle}
+                    onChange={(e) => setRagDocTitle(e.target.value)}
+                    placeholder="New RAG document title"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
+                  />
+                  <input
+                    value={ragDocText}
+                    onChange={(e) => setRagDocText(e.target.value)}
+                    placeholder="New RAG context snippet to index..."
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleIndexRagDoc()}
+                    className="px-4 py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 text-xs font-semibold"
+                  >
+                    + Index into RAG
+                  </button>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     value={ollamaPrompt}
                     onChange={(e) => setOllamaPrompt(e.target.value)}
-                    placeholder="Test prompt for LLM"
+                    placeholder="Query RAG + LLM"
                     className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                   />
                   <button
@@ -1219,10 +1289,10 @@ export default function AegisWorkbenchPage() {
                     onClick={() => handleRunOllamaProbe()}
                     className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white text-xs font-semibold"
                   >
-                    Run LLM Check
+                    Run RAG + LLM Check
                   </button>
                 </div>
-                <p className="text-xs text-[#A9B7C9] bg-[#0A1324] border border-slate-800 rounded-lg p-3">
+                <p className="text-xs text-[#A9B7C9] bg-[#0A1324] border border-slate-800 rounded-lg p-3 whitespace-pre-wrap">
                   {ollamaReply}
                 </p>
               </div>

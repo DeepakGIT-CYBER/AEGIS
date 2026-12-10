@@ -1,11 +1,15 @@
-﻿from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from app.api.v1.controls import router as controls_router
+from app.api.v1.rag_llm import router as rag_llm_router
 from app.api.v1.governance import router as governance_router
+from app.api.v1.rag_llm import router as rag_llm_router
 from app.api.v1.health import router as health_router
+from app.api.v1.rag_llm import router as rag_llm_router
 from app.api.v1.research import router as research_router
+from app.api.v1.rag_llm import router as rag_llm_router
 from app.core.config import settings
 
 
@@ -44,6 +48,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 app.include_router(health_router)
+app.include_router(rag_llm_router)
 app.include_router(governance_router)
+app.include_router(rag_llm_router)
 app.include_router(controls_router)
+app.include_router(rag_llm_router)
 app.include_router(research_router)
+app.include_router(rag_llm_router)
