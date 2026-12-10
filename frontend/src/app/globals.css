@@ -1,20 +1,11 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 :root {
-  --aegis-canvas: #0B1220;
-  --aegis-surface: #111C2E;
-  --aegis-raised: #17263B;
-  --aegis-accent: #8B7CFF;
-  --aegis-secondary: #35C6D8;
-  --aegis-text-primary: #F4F7FB;
-  --aegis-text-secondary: #A9B7C9;
-  --aegis-success: #42B883;
-  --aegis-warning: #E6A23C;
-  --aegis-danger: #E45B67;
+  color-scheme: dark;
 }
 
-html,
 body {
-  background-color: var(--aegis-canvas);
-  color: var(--aegis-text-primary);
+  background-color: #060d1c;
+  color: #f1f5f9;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
