@@ -492,7 +492,7 @@ export default function AegisResearchWorkbench() {
         return;
       }
     } catch {}
-    triggerBrowserDownload("aegis-governance-manifest.json", JSON.stringify({ protocol: "v1.0", version: "1.0.0", retention: "5 years" }, null, 2), "application/json");
+    triggerBrowserDownload("aegis-governance-manifest.json", JSON.stringify({ protocol: "v1.0", version: "2.0.2", retention: "5 years" }, null, 2), "application/json");
     setActivityMessage("Downloaded local governance manifest.");
   }
 
@@ -1153,7 +1153,7 @@ export default function AegisResearchWorkbench() {
                   <div className="lg:col-span-5 rounded-xl border border-slate-800 bg-[#070f23] p-4 space-y-2.5 text-xs">
                     <h2 className="text-sm font-bold text-white">Project Information</h2>
                     <div className="flex justify-between py-1 border-b border-slate-800"><span className="text-slate-400">Protocol Version</span><span className="text-white font-semibold">v1.0</span></div>
-                    <div className="flex justify-between py-1 border-b border-slate-800"><span className="text-slate-400">Software Version</span><span className="text-white font-semibold">1.0.0</span></div>
+                    <div className="flex justify-between py-1 border-b border-slate-800"><span className="text-slate-400">Software Version</span><span className="text-white font-semibold">2.0.2</span></div>
                     <div className="flex justify-between py-1 border-b border-slate-800"><span className="text-slate-400">Data Retention</span><span className="text-white font-semibold">5 years</span></div>
                     <button type="button" onClick={handleDownloadManifest} className="mt-2 w-full rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3.5 py-2 font-semibold text-white">⬇ Export Manifest</button>
                   </div>
