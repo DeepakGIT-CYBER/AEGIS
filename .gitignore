@@ -1,0 +1,29 @@
+﻿# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# Local DBs, dumps & exports
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql
+/exports/
+
+# OS & editor
+.DS_Store
+Thumbs.db
