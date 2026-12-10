@@ -1,17 +1,16 @@
 import type { NextConfig } from "next";
 
+const isStaticExport = process.env.NEXT_EXPORT_STATIC === "1";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  ...(isStaticExport
+    ? {
+        output: "export",
+        images: { unoptimized: true },
+      }
+    : {
+        cacheComponents: true,
+      }),
 };
 
 export default nextConfig;
