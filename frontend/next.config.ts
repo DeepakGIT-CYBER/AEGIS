@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   ...(isStaticExport
     ? {
         output: "export",
+        basePath: "/AEGIS",
+        assetPrefix: "/AEGIS/",
         images: { unoptimized: true },
       }
     : {
