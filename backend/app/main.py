@@ -549,6 +549,20 @@ class TaskScoreCreate(BaseModel):
     usability: float = Field(default=90.0, ge=0.0, le=100.0)
     withdrawn: bool = Field(default=False)
 
+
+# --- AEGIS V2 SAFE WITHDRAWN HELPER ---
+def _row_is_withdrawn(row) -> bool:
+    try:
+        keys = list(row.keys())
+    except Exception:
+        keys = []
+    if "withdrawn" in keys:
+        try:
+            return bool(int(row["withdrawn"] or 0))
+        except Exception:
+            return bool(row["withdrawn"])
+    return False
+
 def _ensure_final_tables() -> None:
     db_path = os.environ.get("AEGIS_DB_PATH") or str(Path(backend_dir if "backend_dir" in globals() else Path(__file__).resolve().parent.parent) / "aegis.db")
     conn = sqlite3.connect(db_path)
@@ -627,7 +641,7 @@ def get_live_analytics_summary():
     conn = _get_db_conn()
     try:
         rows = conn.execute("SELECT * FROM task_scores ORDER BY created_at DESC").fetchall()
-        active_rows = [r for r in rows if int(r["withdrawn"] or 0) == 0]
+        active_rows = [r for r in rows if not _row_is_withdrawn(r)]
         denom = max(1, len(active_rows))
         if active_rows:
             comp = round(sum(float(r["comprehension"]) for r in active_rows) / denom, 1)
