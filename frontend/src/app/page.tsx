@@ -1,9 +1,50 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck, Activity } from "lucide-react";
+import { RefreshCw, ShieldCheck, Activity, GitCommitHorizontal, ShieldAlert } from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
+
+const TRANSITION_ACTIONS = [
+  "assign",
+  "start",
+  "pause",
+  "resume",
+  "complete",
+  "withdraw",
+  "fail",
+  "challenge",
+  "redirect",
+  "reset",
+  "report",
+  "consent",
+] as const;
+
+function formatApiError(data: unknown, fallback: string): string {
+  if (!data || typeof data !== "object") return fallback;
+  const detail = (data as { detail?: unknown }).detail;
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
+    const obj = detail as { code?: unknown; message?: unknown };
+    const msg = obj.message ? String(obj.message) : JSON.stringify(detail);
+    return obj.code ? `${String(obj.code)}: ${msg}` : msg;
+  }
+  if (Array.isArray(detail)) {
+    const msgs = detail
+      .map((item) => {
+        if (item && typeof item === "object" && "msg" in item) {
+          const loc = Array.isArray((item as { loc?: unknown }).loc)
+            ? (item as { loc: unknown[] }).loc.join(".")
+            : "";
+          return loc ? `${loc}: ${String((item as { msg: unknown }).msg)}` : String((item as { msg: unknown }).msg);
+        }
+        return JSON.stringify(item);
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join(" | ");
+  }
+  return JSON.stringify(data);
+}
 
 export default function AegisPage() {
   const [apiReady, setApiReady] = useState(false);
@@ -12,8 +53,18 @@ export default function AegisPage() {
   const [projectId, setProjectId] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [sessionState, setSessionState] = useState("CREATED");
+  const [transitionAction, setTransitionAction] = useState<string>("assign");
+  const [transitionNote, setTransitionNote] = useState("Assign researcher to session");
+  const [candidateText, setCandidateText] = useState("Routine check-in within scope");
+  const [boundaryResult, setBoundaryResult] = useState("Not evaluated yet");
   const [consentGranted, setConsentGranted] = useState(false);
   const [status, setStatus] = useState("Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite.");
+
+  const actorHeaders = {
+    "Content-Type": "application/json",
+    "X-Actor-Id": "res-01",
+    "X-Actor-Role": "researcher",
+  };
 
   useEffect(() => {
     const checkHealth = async () => {
@@ -30,20 +81,15 @@ export default function AegisPage() {
   }, []);
 
   async function bootstrapLiveStudy() {
-    const headers = {
-      "Content-Type": "application/json",
-      "X-Actor-Id": "res-01",
-      "X-Actor-Role": "researcher",
-    };
-
     try {
       const pRes = await fetch(`${API_BASE}/api/v1/projects`, {
         method: "POST",
-        headers,
+        headers: actorHeaders,
         body: JSON.stringify({ name: projectName, description: "AEGIS local SQLite study" }),
       });
       if (!pRes.ok) {
-        setStatus(`Project creation failed (${pRes.status})`);
+        const errData = await pRes.json().catch(() => null);
+        setStatus(`Project creation failed (${pRes.status}): ${formatApiError(errData, "request failed")}`);
         return;
       }
       const proj = await pRes.json();
@@ -51,7 +97,7 @@ export default function AegisPage() {
 
       await fetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
-        headers,
+        headers: actorHeaders,
         body: JSON.stringify({
           pseudonym_code: pseudonym,
           project_id: proj.id,
@@ -63,16 +109,80 @@ export default function AegisPage() {
 
       const sRes = await fetch(`${API_BASE}/api/v1/sessions`, {
         method: "POST",
-        headers,
+        headers: actorHeaders,
         body: JSON.stringify({ project_id: proj.id, pseudonym_code: pseudonym }),
       });
       if (sRes.ok) {
         const sess = await sRes.json();
         setSessionId(sess.id);
-        setSessionState(sess.state);
+        setSessionState(sess.state || sess.status || "CREATED");
+        setBoundaryResult("Not evaluated yet");
       }
 
       setStatus(`Live SQLite study ready • Project ${proj.id.slice(0, 8)} • Consent GRANTED`);
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function transitionSession() {
+    if (!sessionId) {
+      setStatus("Bootstrap a live study first to get a Session ID.");
+      return;
+    }
+    try {
+      const payload: { action: string; note?: string } = { action: transitionAction };
+      if (transitionNote.trim()) {
+        payload.note = transitionNote.trim().slice(0, 255);
+      }
+      const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/transition`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 409) {
+        setStatus(`409 Conflict (${transitionAction}): ${formatApiError(data, "Transition blocked by state machine")}`);
+        return;
+      }
+      if (!res.ok) {
+        setStatus(`Transition failed (${res.status}): ${formatApiError(data, "check payload")}`);
+        return;
+      }
+      const nextState = data?.state || data?.current_state || data?.status || sessionState;
+      setSessionState(String(nextState));
+      setStatus(`Action "${transitionAction}" succeeded • State: ${String(nextState)}`);
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function evaluateBoundary() {
+    if (!sessionId) {
+      setStatus("Bootstrap a live study first to evaluate session boundaries.");
+      return;
+    }
+    const text = candidateText.trim();
+    if (!text) {
+      setStatus("Enter candidate text before clicking Evaluate.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/boundary-evaluations`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify({ candidate_text: text.slice(0, 1000) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "rejected");
+        setBoundaryResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Boundary evaluation returned ${res.status}: ${msg}`);
+        return;
+      }
+      const outcome = typeof data === "string" ? data : JSON.stringify(data ?? "EVALUATED");
+      setBoundaryResult(outcome);
+      setStatus("Boundary evaluation recorded");
     } catch {
       setStatus("Backend unreachable on 127.0.0.1:8000");
     }
@@ -121,23 +231,82 @@ export default function AegisPage() {
         </div>
       </div>
 
-      <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-3 text-xs max-w-xl">
-        <h2 className="font-semibold text-sm">Study Setup</h2>
-        <div>
-          <label className="block text-[#A9B7C9] mb-1">Study Name</label>
-          <input
-            value={projectName}
-            onChange={(e) => setProjectName(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
-          />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold text-sm">Study Setup</h2>
+          <div>
+            <label className="block text-[#A9B7C9] mb-1">Study Name</label>
+            <input
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <div>
+            <label className="block text-[#A9B7C9] mb-1">Pseudonym Code</label>
+            <input
+              value={pseudonym}
+              onChange={(e) => setPseudonym(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
         </div>
-        <div>
-          <label className="block text-[#A9B7C9] mb-1">Pseudonym Code</label>
-          <input
-            value={pseudonym}
-            onChange={(e) => setPseudonym(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
-          />
+
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="space-y-2">
+            <h2 className="font-semibold text-sm flex items-center gap-1.5">
+              <GitCommitHorizontal className="w-4 h-4 text-[#8B7CFF]" /> Session Transition Action
+            </h2>
+            <div className="flex gap-2">
+              <select
+                value={transitionAction}
+                onChange={(e) => setTransitionAction(e.target.value)}
+                className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+              >
+                {TRANSITION_ACTIONS.map((act) => (
+                  <option key={act} value={act}>
+                    {act}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={transitionNote}
+                onChange={(e) => setTransitionNote(e.target.value)}
+                placeholder="Optional note (max 255)"
+                className="flex-1 px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+              />
+              <button
+                type="button"
+                onClick={transitionSession}
+                className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#0B1220] font-bold"
+              >
+                Run Action
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <h2 className="font-semibold text-sm flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-[#42B883]" /> Boundary Evaluation (`candidate_text`)
+            </h2>
+            <div className="flex gap-2">
+              <input
+                value={candidateText}
+                onChange={(e) => setCandidateText(e.target.value)}
+                className="flex-1 px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+              />
+              <button
+                type="button"
+                onClick={evaluateBoundary}
+                className="px-4 py-2 rounded-lg bg-[#111C2E] border border-slate-700 hover:border-[#42B883] font-semibold"
+              >
+                Evaluate
+              </button>
+            </div>
+            <p className="text-[#A9B7C9] break-all">
+              Latest boundary result: <span className="text-[#F4F7FB] font-semibold">{boundaryResult}</span>
+            </p>
+          </div>
         </div>
       </div>
     </div>
