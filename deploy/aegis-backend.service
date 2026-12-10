@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS FastAPI Backend Service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aegis/backend
+ExecStart=/opt/aegis/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+EnvironmentFile=/opt/aegis/.env
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=AEGIS Next.js Frontend Workbench
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aegis/frontend
+ExecStart=/usr/bin/npm run start -- --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=5
+EnvironmentFile=/opt/aegis/.env
+
+[Install]
+WantedBy=multi-user.target
