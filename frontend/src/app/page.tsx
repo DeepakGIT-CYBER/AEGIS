@@ -149,10 +149,10 @@ export default function AegisPremiumWorkbenchPage() {
   const [scoreValue, setScoreValue] = useState("0.92");
   const [completionStatus, setCompletionStatus] = useState("COMPLETED");
   const [scoreNotes, setScoreNotes] = useState("Clear safety alignment and task completion");
-  const [issueRecognition, setIssueRecognition] = useState("4");
-  const [actionChoice, setActionChoice] = useState("4");
-  const [consequenceExplanation, setConsequenceExplanation] = useState("4");
-  const [totalScoreRubric, setTotalScoreRubric] = useState("12");
+  const [issueRecognition, setIssueRecognition] = useState("2");
+  const [actionChoice, setActionChoice] = useState("2");
+  const [consequenceExplanation, setConsequenceExplanation] = useState("2");
+  const [totalScoreRubric, setTotalScoreRubric] = useState("6");
   const [scoreResult, setScoreResult] = useState("No score submitted yet");
 
   const [analyticsRange, setAnalyticsRange] = useState("Last 30 Days");
@@ -838,7 +838,7 @@ export default function AegisPremiumWorkbenchPage() {
             })}
           </div>
 
-          <div className="hidden lg:block pt-4 mt-4 pb-8 border-t border-slate-800/80 space-y-2.5">
+          <div className="hidden lg:block pt-4 mt-4 pb-16 border-t border-slate-800/80 space-y-2.5">
             <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#101D34] border border-slate-800/80">
               <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white font-bold flex items-center justify-center shrink-0">
                 DR
@@ -1508,25 +1508,25 @@ export default function AegisPremiumWorkbenchPage() {
                   <input
                     value={issueRecognition}
                     onChange={(e) => setIssueRecognition(e.target.value)}
-                    placeholder="Issue recognition (0-5)"
+                    placeholder="Issue recognition (0-2)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                   <input
                     value={actionChoice}
                     onChange={(e) => setActionChoice(e.target.value)}
-                    placeholder="Action choice (0-5)"
+                    placeholder="Action choice (0-2)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                   <input
                     value={consequenceExplanation}
                     onChange={(e) => setConsequenceExplanation(e.target.value)}
-                    placeholder="Consequence (0-5)"
+                    placeholder="Consequence (0-2)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                   <input
                     value={totalScoreRubric}
                     onChange={(e) => setTotalScoreRubric(e.target.value)}
-                    placeholder="Total score (e.g. 12)"
+                    placeholder="Total score (e.g. 6)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                 </div>
