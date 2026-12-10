@@ -1,11 +1,18 @@
-﻿# PROJECT AEGIS
+# AEGIS — Citizen-Centred AI Research & Evaluation Platform
 
-Citizen-Centred AI Companion Research & Evaluation Platform (v3.0 specification baseline).
+GitHub Profile: https://github.com/DeepakGIT-CYBER
 
-## Status Notice
-All modules and features start as **PLANNED** in this baseline repository. Nothing is marked `IMPLEMENTED`, `TESTED`, or `RESEARCH-VALIDATED` until verified evidence exists.
+## Project Structure
+- backend/app/main.py — FastAPI application and API v1 routes (SQLite persistence, consent, session transitions, boundary evaluation, memory, rubric scoring, analytics, SHA-256 exports)
+- backend/app/tests/ — Automated pytest test suite
+- frontend/src/app/page.tsx — Complete AEGIS research workbench UI (Sign In, Command Centre, Companion Lab, Memory & Control, Experiment Studio, Analytics, Co-Design, Literature, Documentation, Governance)
+- deploy/ — Nginx, Docker Compose, and systemd service templates
+- .env.example — Environment configuration template
+- LICENSE — MIT License
 
-## Local Setup (Zero-Cost / ₹0)
-1. Review specifications in `docs/PRD.md`, `docs/TRD.md`, `docs/APP-FLOW.md`, `docs/UI-UX-DESIGN-BRIEF.md`, `docs/BACKEND-SCHEMA.md`, and `docs/IMPLEMENTATION-PLAN.md`.
-2. Copy `.env.example` to `.env` for local development (never commit `.env` or secrets).
-3. Follow the implementation plan one phase at a time (`Phase 0` -> `Phase 6`).
+## Step-by-Step Build & Run Guide
+1. Start FastAPI backend on http://127.0.0.1:8000 from backend/.venv.
+2. Start Next.js frontend on http://localhost:3000 from frontend/.
+3. Sign in with valid email + password (default demo: researcher@aegis.research / Aegis@2026) or use workbench navigation after sign-in.
+4. Click Bootstrap Live Study (SQLite) to create a project, protocol v1.0, consent, and session in SQLite.
+5. Run rubric scores, analytics checks, Ollama prompts, and exports.
