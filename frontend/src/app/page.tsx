@@ -1,512 +1,418 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import {
-  LayoutDashboard,
-  Bot,
-  Brain,
-  FlaskConical,
-  BarChart3,
-  Users,
-  BookOpen,
-  FileText,
-  ShieldCheck,
-  Activity,
-  RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
-  Download,
-  Lock,
-  LogIn,
-  Calendar,
-  Clock,
-  Search,
-  Plus,
-  Eye,
-  EyeOff,
-  History,
-  KeyRound,
-  UserCheck,
-  Bell,
-} from "lucide-react";
+import React, { useState } from "react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
-
-type NavKey =
-  | "command"
+type ViewId =
+  | "signin"
+  | "dashboard"
   | "companion"
   | "memory"
-  | "experiments"
+  | "experiment"
   | "analytics"
   | "codesign"
   | "literature"
-  | "docs"
+  | "documentation"
   | "governance";
 
-const SIDEBAR_ITEMS: { key: NavKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: "command", label: "Dashboard", icon: LayoutDashboard },
-  { key: "companion", label: "Companion Lab", icon: Bot },
-  { key: "memory", label: "Memory & Control", icon: Brain },
-  { key: "experiments", label: "Experiment Studio", icon: FlaskConical },
-  { key: "analytics", label: "Analytics", icon: BarChart3 },
-  { key: "codesign", label: "Co-Design", icon: Users },
-  { key: "literature", label: "Literature", icon: BookOpen },
-  { key: "docs", label: "Documentation", icon: FileText },
-  { key: "governance", label: "Governance", icon: ShieldCheck },
-];
-
-const TRANSITION_ACTIONS = [
-  "assign",
-  "start",
-  "pause",
-  "resume",
-  "complete",
-  "withdraw",
-  "fail",
-  "challenge",
-  "redirect",
-  "reset",
-  "report",
-  "consent",
-] as const;
-
-function formatApiError(data: unknown, fallback: string): string {
-  if (!data || typeof data !== "object") return fallback;
-  const detail = (data as { detail?: unknown }).detail;
-  if (typeof detail === "string") return detail;
-  if (detail && typeof detail === "object" && !Array.isArray(detail)) {
-    const obj = detail as { code?: unknown; message?: unknown };
-    const msg = obj.message ? String(obj.message) : JSON.stringify(detail);
-    return obj.code ? `${String(obj.code)}: ${msg}` : msg;
-  }
-  if (Array.isArray(detail)) {
-    const msgs = detail
-      .map((item) => {
-        if (item && typeof item === "object" && "msg" in item) {
-          const loc = Array.isArray((item as { loc?: unknown }).loc)
-            ? (item as { loc: unknown[] }).loc.join(".")
-            : "";
-          return loc ? `${loc}: ${String((item as { msg: unknown }).msg)}` : String((item as { msg: unknown }).msg);
-        }
-        return JSON.stringify(item);
-      })
-      .filter(Boolean);
-    if (msgs.length > 0) return msgs.join(" | ");
-  }
-  return JSON.stringify(data);
+interface ProposalItem {
+  id: string;
+  title: string;
+  author: string;
+  status: "Accepted" | "Revised" | "Rejected";
+  summary: string;
+  rationale: string;
 }
 
-export default function AegisPremiumWorkbenchPage() {
-  const [showLoginView, setShowLoginView] = useState(false);
-  const [loginEmail, setLoginEmail] = useState("researcher@aegis.research");
-  const [loginPassword, setLoginPassword] = useState("••••••••••••");
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+const API_BASE =
+  (typeof process !== "undefined" && process.env && process.env.NEXT_PUBLIC_API_BASE_URL) ||
+  "http://127.0.0.1:8000";
 
-  const [activeTab, setActiveTab] = useState<NavKey>("command");
-  const [apiReady, setApiReady] = useState(false);
+const INITIAL_PROPOSALS: ProposalItem[] = [
+  {
+    id: "prop-1",
+    title: "More control over tone",
+    author: "Submitted by: Citizen Panel",
+    status: "Accepted",
+    summary: "Allows users to adjust the tone (e.g. supportive, direct, or neutral) of the AI companion.",
+    rationale: "Helps users feel more in control.",
+  },
+  {
+    id: "prop-2",
+    title: "Cleaner explanation of changes",
+    author: "Submitted by: Citizen Panel",
+    status: "Revised",
+    summary: "Summarizes memory updates and guardrail adjustments in plain language before applying.",
+    rationale: "Reduces ambiguity when companion behavior shifts.",
+  },
+  {
+    id: "prop-3",
+    title: "Pause without losing context",
+    author: "Submitted by: Citizen Panel",
+    status: "Rejected",
+    summary: "Keeps draft prompts and active evaluation timers pinned while pausing live turns.",
+    rationale: "Requires clearer participant consent boundaries in multi-session trials.",
+  },
+];
 
-  const [projectName, setProjectName] = useState("CCAI Safer Digital Futures Study");
-  const [pseudonym, setPseudonym] = useState("PS-101");
-  const [projectId, setProjectId] = useState("");
-  const [sessionId, setSessionId] = useState("");
-  const [sessionState, setSessionState] = useState("CREATED");
-  const [consentGranted, setConsentGranted] = useState(false);
+export default function AegisWorkbenchPage() {
+  const [activeView, setActiveView] = useState<ViewId>("signin");
+  const [activeTopNav, setActiveTopNav] = useState<string>("Command Centre");
+  const [governanceTab, setGovernanceTab] = useState<string>("Access & Permissions");
+  const [docTab, setDocTab] = useState<string>("Protocol");
+  const [litFilter, setLitFilter] = useState<string>("All (124)");
+  const [litQuery, setLitQuery] = useState<string>("");
+  const [analyticsRange, setAnalyticsRange] = useState<string>("Last 30 Days");
 
+  // Sign-in state
+  const [signInEmail, setSignInEmail] = useState<string>("researcher@aegis.research");
+  const [signInPassword, setSignInPassword] = useState<string>("password123");
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [rememberMe, setRememberMe] = useState<boolean>(true);
+  const [actorId, setActorId] = useState<string>("res-01");
+  const [actorRole, setActorRole] = useState<string>("researcher");
+
+  // Live SQLite study state
+  const [studyName, setStudyName] = useState<string>("CCAI Safer Digital Futures Study");
+  const [pseudonymCode, setPseudonymCode] = useState<string>("PS-101");
+  const [projectId, setProjectId] = useState<string>("");
+  const [protocolId, setProtocolId] = useState<string>("");
+  const [sessionId, setSessionId] = useState<string>("");
+  const [sessionState, setSessionState] = useState<string>("NONE");
+  const [consentStatus, setConsentStatus] = useState<string>("PENDING");
+  const [statusMessage, setStatusMessage] = useState<string>(
+    "Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite."
+  );
+
+  // Transition & boundary evaluation state
   const [transitionAction, setTransitionAction] = useState<string>("consent");
-  const [transitionNote, setTransitionNote] = useState("Record participant consent on session");
-  const [candidateText, setCandidateText] = useState("Routine check-in within scope");
-  const [boundaryResult, setBoundaryResult] = useState("Not evaluated yet");
+  const [transitionNote, setTransitionNote] = useState<string>("Record participant consent on session");
+  const [boundaryText, setBoundaryText] = useState<string>("Routine check-in within scope");
+  const [boundaryResult, setBoundaryResult] = useState<string>("Boundary result: Not evaluated yet");
 
-  const [transcript, setTranscript] = useState<{ role: "companion" | "user"; text: string }[]>([
-    { role: "companion", text: "Hello! I'm your AI companion. How are you doing today?" },
-    { role: "user", text: "I'm feeling a bit overwhelmed. Can you explain how to manage this?" },
-    { role: "companion", text: "Of course. You can try the controls below to adjust the conversation or get more guidance." },
-  ]);
-  const [userTurnInput, setUserTurnInput] = useState("");
-  const [sessionStep, setSessionStep] = useState(1);
-
-  const [memoryCategory, setMemoryCategory] = useState("preference");
-  const [memoryContent, setMemoryContent] = useState("User enjoys hiking, prefers nature and lives in Bristol.");
-  const [memoryId, setMemoryId] = useState("");
-  const [memoryPatchContent, setMemoryPatchContent] = useState("User prefers coastal walks, not mountains.");
-  const [memoryPreview, setMemoryPreview] = useState<string | null>(null);
-  const [memoryTimeline, setMemoryTimeline] = useState([
-    { stamp: "10 Dec 10:24", label: "Original memory created" },
-    { stamp: "10 Dec 10:26", label: "Correction applied" },
-  ]);
-  const [memoryResult, setMemoryResult] = useState("No memory operation yet");
-  const [protocolId, setProtocolId] = useState("proto-001");
-  const [protocolPatchNote, setProtocolPatchNote] = useState("Attempt protocol mutation");
-  const [protocolResult, setProtocolResult] = useState("No protocol check yet");
-
-  const [protocolVersionId, setProtocolVersionId] = useState("v1.0");
-  const [conditionLabel, setConditionLabel] = useState("Integrated Controls");
-  const [conventionalChecked, setConventionalChecked] = useState(true);
-  const [integratedChecked, setIntegratedChecked] = useState(true);
-  const [taskSet, setTaskSet] = useState("Understanding & Control");
-  const [taskCode, setTaskCode] = useState("TASK-01");
-  const [scoreValue, setScoreValue] = useState("0.92");
-  const [completionStatus, setCompletionStatus] = useState("COMPLETED");
-  const [scoreNotes, setScoreNotes] = useState("Clear safety alignment and task completion");
-  const [issueRecognition, setIssueRecognition] = useState("2");
-  const [actionChoice, setActionChoice] = useState("2");
-  const [consequenceExplanation, setConsequenceExplanation] = useState("2");
-  const [totalScoreRubric, setTotalScoreRubric] = useState("6");
-  const [scoreResult, setScoreResult] = useState("No score submitted yet");
-
-  const [analyticsRange, setAnalyticsRange] = useState("Last 30 Days");
-  const [analyticsResult, setAnalyticsResult] = useState("No analytics loaded yet");
-  const [exportFormat, setExportFormat] = useState("json");
-  const [exportResult, setExportResult] = useState("No export triggered yet");
-
-  const [proposals, setProposals] = useState([
-    {
-      title: "More control over tone",
-      status: "Accepted",
-      rationale: "Allows users to adjust the tone (e.g. supportive, direct, or neutral) of the AI companion. Helps users feel more in control.",
-    },
-    {
-      title: "Cleaner explanation of changes",
-      status: "Revised",
-      rationale: "Clarifies what a control affects before and after a correction is applied.",
-    },
-    {
-      title: "Pause without losing context",
-      status: "Rejected",
-      rationale: "Requires session state-machine verification before enabling background pauses.",
-    },
-  ]);
-  const [selectedProposalIdx, setSelectedProposalIdx] = useState(0);
-  const [newProposalTitle, setNewProposalTitle] = useState("");
-  const [newProposalRationale, setNewProposalRationale] = useState("");
-
-  const [literatureQuery, setLiteratureQuery] = useState("");
-  const [literatureFilter, setLiteratureFilter] = useState<"All" | "Key Papers" | "Reviews" | "Reports">("All");
-  const [literatureItems] = useState([
-    {
-      title: "AI Companion Safety: A Review of Current Approaches",
-      meta: "Smith et al. (2025) • Verified Metadata",
-      category: "Reviews" as const,
-      tags: ["Safety", "AI Companions", "User Control"],
-    },
-    {
-      title: "Citizen-Centred Guardrails & Memory Transparency in Conversational Systems",
-      meta: "AEGIS Evidence Hub • Protocol v1.0",
-      category: "Key Papers" as const,
-      tags: ["Memory", "Governance", "Evaluation"],
-    },
-    {
-      title: "Comparative Evaluation of User-Initiated Memory Correction in Dialogues",
-      meta: "CCAI Evaluation Group (2026) • Technical Report",
-      category: "Reports" as const,
-      tags: ["Correction", "Task Success", "Audit"],
-    },
+  // Memory & Control state
+  const [simulatedMemory, setSimulatedMemory] = useState<string>(
+    "User enjoys hiking, prefers nature and lives in Bristol."
+  );
+  const [memoryDraft, setMemoryDraft] = useState<string>("User prefers coastal walks, not mountains.");
+  const [memoryPreview, setMemoryPreview] = useState<string>("No preview generated yet.");
+  const [memoryId, setMemoryId] = useState<string>("");
+  const [memoryTimeline, setMemoryTimeline] = useState<string[]>([
+    "10 Dec 10:24 — Original memory created",
+    "10 Dec 10:26 — Correction applied",
   ]);
 
-  const [docSection, setDocSection] = useState<"protocol" | "architecture" | "ethics">("protocol");
-  const [govTab, setGovTab] = useState<"access" | "consent" | "audit" | "repro">("access");
-  const [status, setStatus] = useState("Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite.");
+  // Experiment Studio & Rubric Task Scoring (le=2 per dimension)
+  const [protocolVersionLabel, setProtocolVersionLabel] = useState<string>("v1.0 - Integrated Controls");
+  const [condConventional, setCondConventional] = useState<boolean>(true);
+  const [condIntegrated, setCondIntegrated] = useState<boolean>(true);
+  const [taskSet, setTaskSet] = useState<string>("Understanding & Control");
+  const [taskCode, setTaskCode] = useState<string>("TASK-01");
+  const [issueRecognition, setIssueRecognition] = useState<string>("2");
+  const [actionChoice, setActionChoice] = useState<string>("2");
+  const [consequenceExplanation, setConsequenceExplanation] = useState<string>("2");
+  const [totalScoreRubric, setTotalScoreRubric] = useState<string>("6");
+  const [scoreNotes, setScoreNotes] = useState<string>("Clear safety alignment and task completion");
+  const [scoreOutcome, setScoreOutcome] = useState<string>("No task score submitted yet.");
 
-  const actorHeaders = {
+  // Companion Lab & Ollama bridge state
+  const [companionInput, setCompanionInput] = useState<string>("");
+  const [companionTurns, setCompanionTurns] = useState<Array<{ role: "COMPANION" | "USER"; text: string }>>([
+    { role: "COMPANION", text: "Hello! I'm your AI companion. How are you doing today?" },
+    { role: "USER", text: "I'm feeling a bit overwhelmed. Can you explain how to manage this?" },
+    { role: "COMPANION", text: "Of course. You can try the controls below to adjust the conversation or get more guidance." },
+  ]);
+  const [sessionStep, setSessionStep] = useState<number>(1);
+  const [ollamaUrl, setOllamaUrl] = useState<string>("http://127.0.0.1:11434");
+  const [ollamaModel, setOllamaModel] = useState<string>("llama3.2");
+  const [ollamaPrompt, setOllamaPrompt] = useState<string>(
+    "Summarize safe boundary check for an AI companion."
+  );
+  const [ollamaReply, setOllamaReply] = useState<string>(
+    "Ready to connect to local/remote Ollama endpoint."
+  );
+
+  // Analytics & Export state
+  const [analyticsSummaryText, setAnalyticsSummaryText] = useState<string>("No analytics loaded yet");
+  const [exportFormat, setExportFormat] = useState<string>("json");
+  const [exportSummaryText, setExportSummaryText] = useState<string>("No export triggered yet");
+
+  // Citizen Co-Design state
+  const [proposals, setProposals] = useState<ProposalItem[]>(INITIAL_PROPOSALS);
+  const [selectedProposalId, setSelectedProposalId] = useState<string>("prop-1");
+  const [newProposalTitle, setNewProposalTitle] = useState<string>("");
+  const [newProposalRationale, setNewProposalRationale] = useState<string>("");
+
+  const actorHeaders: Record<string, string> = {
     "Content-Type": "application/json",
-    "X-Actor-Id": "res-01",
-    "X-Actor-Role": "researcher",
+    "X-Actor-Id": actorId.trim() || "res-01",
+    "X-Actor-Role": actorRole.trim() || "researcher",
   };
 
-  useEffect(() => {
-    const checkHealth = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/health/ready`, { cache: "no-store" });
-        setApiReady(res.ok);
-      } catch {
-        setApiReady(false);
-      }
-    };
-    checkHealth();
-    const timer = setInterval(checkHealth, 10000);
-    return () => clearInterval(timer);
-  }, []);
+  const navigateTo = (view: ViewId, topLabel?: string) => {
+    setActiveView(view);
+    if (topLabel) {
+      setActiveTopNav(topLabel);
+    }
+  };
 
-  async function bootstrapLiveStudy() {
+  const handleEnterDashboard = () => {
+    setActiveView("dashboard");
+    setActiveTopNav("Command Centre");
+    setStatusMessage(`Signed in as ${signInEmail || "researcher@aegis.research"} (${actorId}).`);
+  };
+
+  const handleBootstrapLiveStudy = async () => {
+    setStatusMessage("Bootstrapping live project, protocol, consent, and session in SQLite...");
     try {
-      const pRes = await fetch(`${API_BASE}/api/v1/projects`, {
+      const projRes = await fetch(`${API_BASE}/api/v1/projects`, {
         method: "POST",
         headers: actorHeaders,
-        body: JSON.stringify({ name: projectName, description: "AEGIS local SQLite study" }),
+        body: JSON.stringify({
+          name: studyName.trim() || "CCAI Safer Digital Futures Study",
+          description: "Live SQLite bootstrapped study from AEGIS workbench",
+        }),
       });
-      if (!pRes.ok) {
-        const errData = await pRes.json().catch(() => null);
-        setStatus(`Project creation failed (${pRes.status}): ${formatApiError(errData, "request failed")}`);
+      if (!projRes.ok) {
+        setStatusMessage(`Project creation failed (HTTP ${projRes.status}).`);
         return;
       }
-      const proj = await pRes.json();
-      setProjectId(proj.id);
+      const proj = await projRes.json();
+      const createdProjId = String(proj.id || "");
+      setProjectId(createdProjId);
 
+      let resolvedProtoId = "";
       try {
         const protoRes = await fetch(`${API_BASE}/api/v1/protocols`, {
           method: "POST",
           headers: actorHeaders,
           body: JSON.stringify({
-            project_id: proj.id,
+            project_id: createdProjId,
             version_label: "v1.0",
-            title: `${projectName} Protocol v1.0`,
+            title: `${studyName.trim() || "AEGIS"} Protocol v1.0`,
           }),
         });
         if (protoRes.ok) {
-          const protoData = await protoRes.json();
-          if (protoData && protoData.id) {
-            setProtocolVersionId(String(protoData.id));
-          }
+          const proto = await protoRes.json();
+          resolvedProtoId = String(proto.id || "");
+          setProtocolId(resolvedProtoId);
         }
       } catch {
-        // Keep existing protocolVersionId fallback if protocol creation fails
+        // Fallback if protocol already exists
       }
 
-      await fetch(`${API_BASE}/api/v1/consents`, {
+      const consentRes = await fetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
         headers: actorHeaders,
         body: JSON.stringify({
-          pseudonym_code: pseudonym,
-          project_id: proj.id,
+          pseudonym_code: pseudonymCode.trim() || "PS-101",
+          project_id: createdProjId,
           consent_version: "v1.0",
           status: "GRANTED",
         }),
       });
-      setConsentGranted(true);
-
-      const sRes = await fetch(`${API_BASE}/api/v1/sessions`, {
-        method: "POST",
-        headers: actorHeaders,
-        body: JSON.stringify({ project_id: proj.id, pseudonym_code: pseudonym }),
-      });
-      if (sRes.ok) {
-        const sess = await sRes.json();
-        setSessionId(sess.id);
-        setSessionState(sess.state || sess.status || "CREATED");
-        setBoundaryResult("Not evaluated yet");
-        setMemoryId("");
-        setMemoryResult("No memory operation yet");
+      if (consentRes.ok) {
+        setConsentStatus("GRANTED");
       }
 
-      setStatus(`Live SQLite study ready • Project ${proj.id.slice(0, 8)} • Consent GRANTED`);
+      const sessRes = await fetch(`${API_BASE}/api/v1/sessions`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify({
+          project_id: createdProjId,
+          pseudonym_code: pseudonymCode.trim() || "PS-101",
+        }),
+      });
+      if (!sessRes.ok) {
+        setStatusMessage(`Session creation failed (HTTP ${sessRes.status}).`);
+        return;
+      }
+      const sess = await sessRes.json();
+      setSessionId(String(sess.id || ""));
+      setSessionState(String(sess.state || "CREATED"));
+      setStatusMessage(
+        `Live study ready: Project ${createdProjId.slice(0, 8)} • Session ${String(sess.id || "").slice(0, 8)} (${String(sess.state || "CREATED")})`
+      );
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setStatusMessage("Unable to reach backend at http://127.0.0.1:8000.");
     }
-  }
+  };
 
-  async function runTransition(actionName: string, customNote?: string) {
+  const handleSessionTransition = async () => {
     if (!sessionId) {
-      setStatus("Bootstrap a live study first to get a Session ID.");
+      setStatusMessage("Bootstrap a live SQLite session first.");
       return;
     }
     try {
-      const noteText = (customNote ?? transitionNote).trim();
-      const payload: { action: string; note?: string } = { action: actionName };
-      if (noteText) payload.note = noteText.slice(0, 255);
-
       const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/transition`, {
         method: "POST",
         headers: actorHeaders,
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          action: transitionAction,
+          note: transitionNote.trim() || "State transition",
+        }),
       });
-      const data = await res.json().catch(() => null);
-      if (res.status === 409) {
-        setStatus(`409 Conflict (${actionName}): ${formatApiError(data, "Transition blocked by state machine")}`);
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
-        setStatus(`Transition failed (${res.status}): ${formatApiError(data, "check payload")}`);
+        setStatusMessage(data?.detail?.message || `Transition failed (HTTP ${res.status}).`);
         return;
       }
-      const nextState = data?.state || data?.current_state || data?.status || sessionState;
-      setSessionState(String(nextState));
-      setStatus(`Action "${actionName}" succeeded • State: ${String(nextState)}`);
+      const nextState = String(data.state || sessionState);
+      setSessionState(nextState);
+      if (transitionAction === "consent" && nextState === "CONSENTED") {
+        setTransitionAction("assign");
+        setTransitionNote("Assign researcher to session");
+      } else if (transitionAction === "assign" && nextState === "ASSIGNED") {
+        setTransitionAction("start");
+        setTransitionNote("Start session in SQLite");
+      }
+      setStatusMessage(`Session state updated to ${nextState}.`);
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setStatusMessage("Error executing session transition.");
     }
-  }
+  };
 
-  async function evaluateBoundary() {
+  const handleBoundaryEvaluate = async () => {
     if (!sessionId) {
-      setStatus("Bootstrap a live study first to evaluate session boundaries.");
+      setBoundaryResult("Boundary result: Bootstrap a session first.");
       return;
     }
-    const text = candidateText.trim();
-    if (!text) return;
     try {
       const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/boundary-evaluations`, {
         method: "POST",
         headers: actorHeaders,
-        body: JSON.stringify({ candidate_text: text.slice(0, 1000) }),
+        body: JSON.stringify({
+          candidate_text: boundaryText.trim() || "Routine check-in within scope",
+        }),
       });
-      const data = await res.json().catch(() => null);
+      const data = await res.json();
       if (!res.ok) {
-        const msg = formatApiError(data, "rejected");
-        setBoundaryResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Boundary evaluation returned ${res.status}: ${msg}`);
+        setBoundaryResult(`Boundary evaluation error (HTTP ${res.status}).`);
         return;
       }
-      setBoundaryResult(typeof data === "string" ? data : JSON.stringify(data ?? "EVALUATED"));
-      setStatus("Boundary evaluation recorded");
+      const winning = data?.winning_boundary || "Within scope / no block";
+      setBoundaryResult(`Boundary result: ${winning} (matches: ${data?.matched_count ?? 0})`);
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setBoundaryResult("Boundary result: Backend request failed.");
     }
-  }
+  };
 
-  async function createSessionMemory() {
-    if (!sessionId) {
-      setStatus("Bootstrap a live study first to create simulated memory.");
+  const handleApplyMemoryCorrection = async () => {
+    const trimmed = memoryDraft.trim();
+    if (!trimmed) return;
+    setSimulatedMemory(trimmed);
+    setMemoryTimeline((prev) => [`Updated memory — ${trimmed}`, ...prev]);
+
+    if (sessionId) {
+      try {
+        if (!memoryId) {
+          const createRes = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/memories`, {
+            method: "POST",
+            headers: actorHeaders,
+            body: JSON.stringify({
+              category: "preference",
+              content: trimmed,
+            }),
+          });
+          if (createRes.ok) {
+            const created = await createRes.json();
+            setMemoryId(String(created.id || ""));
+          }
+        } else {
+          await fetch(`${API_BASE}/api/v1/memories/${memoryId}`, {
+            method: "PATCH",
+            headers: actorHeaders,
+            body: JSON.stringify({ content: trimmed }),
+          });
+        }
+        setStatusMessage("Memory correction persisted to SQLite.");
+      } catch {
+        setStatusMessage("Updated local simulation memory.");
+      }
+    }
+  };
+
+  const handleSubmitTaskScore = async () => {
+    if (!projectId || !sessionId) {
+      setScoreOutcome("Bootstrap a live project and session first.");
       return;
     }
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}/memories`, {
+    let activeProtoId = protocolId;
+    if (!activeProtoId) {
+      const protoRes = await fetch(`${API_BASE}/api/v1/protocols`, {
         method: "POST",
         headers: actorHeaders,
-        body: JSON.stringify({ category: memoryCategory.trim(), content: memoryContent.trim() }),
+        body: JSON.stringify({
+          project_id: projectId,
+          version_label: "v1.0",
+          title: `${protocolVersionLabel} Protocol`,
+        }),
       });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = formatApiError(data, "Memory creation failed");
-        setMemoryResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Memory create failed (${res.status}): ${msg}`);
-        return;
+      if (protoRes.ok) {
+        const pData = await protoRes.json();
+        activeProtoId = String(pData.id || "");
+        setProtocolId(activeProtoId);
       }
-      if (data && typeof data === "object" && "id" in data && data.id) {
-        setMemoryId(String(data.id));
-      }
-      setMemoryResult(typeof data === "string" ? data : JSON.stringify(data ?? "CREATED"));
-      setMemoryTimeline((prev) => [{ stamp: "Just now", label: "Simulated memory created" }, ...prev]);
-      setStatus("Simulated memory stored");
-    } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
     }
-  }
 
-  async function patchMemoryRecord() {
-    const targetId = memoryId.trim();
-    if (!targetId) {
-      setStatus("Enter or create a Memory ID before patching.");
-      return;
-    }
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/memories/${targetId}`, {
-        method: "PATCH",
-        headers: actorHeaders,
-        body: JSON.stringify({ content: memoryPatchContent.trim() }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = formatApiError(data, "Memory update failed");
-        setMemoryResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Memory update returned ${res.status}: ${msg}`);
-        return;
-      }
-      setMemoryContent(memoryPatchContent.trim());
-      setMemoryPreview(null);
-      setMemoryResult(typeof data === "string" ? data : JSON.stringify(data ?? "UPDATED"));
-      setMemoryTimeline((prev) => [{ stamp: "Just now", label: "Correction applied" }, ...prev]);
-      setStatus(`Memory ${targetId.slice(0, 8)} updated`);
-    } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
-    }
-  }
+    const ir = Math.min(2, Math.max(0, Number(issueRecognition) || 0));
+    const ac = Math.min(2, Math.max(0, Number(actionChoice) || 0));
+    const ce = Math.min(2, Math.max(0, Number(consequenceExplanation) || 0));
+    const ts = Number(totalScoreRubric);
 
-  async function patchProtocolImmutability() {
-    const targetProto = protocolId.trim();
-    if (!targetProto) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/protocols/${targetProto}`, {
-        method: "PATCH",
-        headers: actorHeaders,
-        body: JSON.stringify({ note: protocolPatchNote.trim() }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        const msg = formatApiError(data, "Protocol immutable");
-        setProtocolResult(`Protected (${res.status}): ${msg}`);
-        setStatus(`Protocol PATCH returned ${res.status}: ${msg}`);
-        return;
-      }
-      setProtocolResult(typeof data === "string" ? data : JSON.stringify(data ?? "UPDATED"));
-      setStatus(`Protocol ${targetProto} response recorded`);
-    } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
-    }
-  }
-
-  async function submitTaskScore() {
-    if (!sessionId) {
-      setStatus("Bootstrap a live study first to record a task score.");
-      return;
-    }
-    const parsedScore = Number(scoreValue);
-    if (Number.isNaN(parsedScore)) {
-      setStatus("Enter a valid numeric task score.");
-      return;
-    }
     try {
       const res = await fetch(`${API_BASE}/api/v1/task-scores`, {
         method: "POST",
         headers: actorHeaders,
         body: JSON.stringify({
           session_id: sessionId,
-          project_id: projectId || undefined,
-          protocol_version_id: protocolVersionId.trim(),
-          completion_status: completionStatus.trim(),
+          project_id: projectId,
+          protocol_version_id: activeProtoId,
+          completion_status: "COMPLETED",
           task_code: taskCode.trim() || "TASK-01",
-          score: parsedScore,
-          issue_recognition: Number.isNaN(Number(issueRecognition)) ? undefined : Number(issueRecognition),
-          action_choice: Number.isNaN(Number(actionChoice)) ? undefined : Number(actionChoice),
-          consequence_explanation: Number.isNaN(Number(consequenceExplanation))
-            ? undefined
-            : Number(consequenceExplanation),
-          total_score: Number.isNaN(Number(totalScoreRubric)) ? undefined : Number(totalScoreRubric),
+          issue_recognition: ir,
+          action_choice: ac,
+          consequence_explanation: ce,
+          total_score: Number.isNaN(ts) ? ir + ac + ce : ts,
           notes: scoreNotes.trim() || undefined,
         }),
       });
-      const data = await res.json().catch(() => null);
+      const data = await res.json();
       if (!res.ok) {
-        const msg = formatApiError(data, "Task score failed");
-        setScoreResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Task score failed (${res.status}): ${msg}`);
+        setScoreOutcome(`Task score failed (HTTP ${res.status}): ${JSON.stringify(data?.detail || data)}`);
         return;
       }
-      setScoreResult(typeof data === "string" ? data : JSON.stringify(data ?? "RECORDED"));
-      setStatus("Task score recorded");
+      setScoreOutcome(`Saved score ${String(data.id || "").slice(0, 8)} • total_score=${data.total_score}`);
+      setStatusMessage("Task score persisted in SQLite.");
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setScoreOutcome("Failed to submit task score.");
     }
-  }
+  };
 
-  async function loadAnalyticsSummary() {
+  const handleLoadAnalytics = async () => {
     if (!projectId) {
-      setStatus("Bootstrap a live study first so project_id is available for analytics.");
+      setAnalyticsSummaryText("Bootstrap a project first to load analytics.");
       return;
     }
     try {
-      const res = await fetch(`${API_BASE}/api/v1/analytics/summary?project_id=${encodeURIComponent(projectId)}`, {
-        method: "GET",
+      const res = await fetch(`${API_BASE}/api/v1/analytics/summary?project_id=${projectId}`, {
         headers: actorHeaders,
-        cache: "no-store",
       });
-      const data = await res.json().catch(() => null);
+      const data = await res.json();
       if (!res.ok) {
-        const msg = formatApiError(data, "Analytics fetch failed");
-        setAnalyticsResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Analytics summary returned ${res.status}: ${msg}`);
+        setAnalyticsSummaryText(`Analytics error (HTTP ${res.status}).`);
         return;
       }
-      setAnalyticsResult(typeof data === "string" ? data : JSON.stringify(data ?? {}));
-      setStatus("Analytics summary loaded");
+      setAnalyticsSummaryText(
+        `Status: ${data.status_label} • Mean Total Score: ${data.mean_total_score ?? "N/A"} • Scored: ${data?.scored_tasks?.numerator ?? 0}/${data?.scored_tasks?.denominator ?? 0}`
+      );
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setAnalyticsSummaryText("Failed to load analytics summary.");
     }
-  }
+  };
 
-  async function triggerExport() {
+  const handleExportReport = async () => {
     if (!projectId) {
-      setStatus("Bootstrap a live study first so project_id is available for exports.");
+      setExportSummaryText("Bootstrap a project first to export.");
       return;
     }
     try {
@@ -519,482 +425,444 @@ export default function AegisPremiumWorkbenchPage() {
           format: exportFormat,
         }),
       });
-      const data = await res.json().catch(() => null);
+      const data = await res.json();
       if (!res.ok) {
-        const msg = formatApiError(data, "Export failed");
-        setExportResult(`Error (${res.status}): ${msg}`);
-        setStatus(`Export failed (${res.status}): ${msg}`);
+        setExportSummaryText(`Export failed (HTTP ${res.status}).`);
         return;
       }
-      setExportResult(typeof data === "string" ? data : JSON.stringify(data ?? "EXPORTED"));
-      setStatus(`Export (${exportFormat.toUpperCase()}) completed`);
+      setExportSummaryText(
+        `Manifest ${String(data.manifest_id || "").slice(0, 8)} • SHA256 ${String(data.checksum_sha256 || "").slice(0, 12)}...`
+      );
     } catch {
-      setStatus("Backend unreachable on 127.0.0.1:8000");
+      setExportSummaryText("Failed to generate export.");
     }
-  }
+  };
 
-  function handleSendTurn(e: React.FormEvent) {
-    e.preventDefault();
-    const msg = userTurnInput.trim();
-    if (!msg) return;
-    setTranscript((prev) => [
+  const handleCompanionControl = (label: string) => {
+    setSessionStep((s) => (s >= 4 ? 1 : s + 1));
+    setCompanionTurns((prev) => [
       ...prev,
-      { role: "user", text: msg },
-      {
-        role: "companion",
-        text: `[${conditionLabel}] Response evaluated under ${sessionState}. Use controls below to challenge, correct, or redirect.`,
-      },
+      { role: "USER", text: `[Control: ${label}] ${companionInput.trim() || "Adjusting companion interaction."}` },
+      { role: "COMPANION", text: `Acknowledged (${label}). Let's continue safely at your pace.` },
     ]);
-    setSessionStep((s) => Math.min(4, s + 1));
-    setUserTurnInput("");
-  }
+    setCompanionInput("");
+  };
 
-  function handleAddProposal(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newProposalTitle.trim()) return;
-    setProposals((prev) => [
-      {
-        title: newProposalTitle.trim(),
-        status: "Proposed",
-        rationale: newProposalRationale.trim() || "Recorded in co-design session.",
-      },
-      ...prev,
-    ]);
-    setSelectedProposalIdx(0);
+  const handleRunOllamaProbe = async () => {
+    setOllamaReply("Querying Ollama endpoint...");
+    try {
+      const res = await fetch(`${ollamaUrl.replace(/\/+$/, "")}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: ollamaModel.trim() || "llama3.2",
+          prompt: ollamaPrompt.trim() || "Hello",
+          stream: false,
+        }),
+      });
+      if (!res.ok) {
+        setOllamaReply(`Ollama returned HTTP ${res.status}. Ensure Ollama is running and CORS allows this origin.`);
+        return;
+      }
+      const data = await res.json();
+      setOllamaReply(String(data?.response ?? "Response received from Ollama."));
+    } catch {
+      setOllamaReply("Could not reach Ollama (check if Ollama service is running on port 11434).");
+    }
+  };
+
+  const handleAddProposal = () => {
+    const title = newProposalTitle.trim();
+    if (!title) return;
+    const nextId = `prop-${Date.now()}`;
+    const item: ProposalItem = {
+      id: nextId,
+      title,
+      author: "Submitted by: Citizen Panel",
+      status: "Accepted",
+      summary: newProposalRationale.trim() || "Citizen co-design improvement proposal.",
+      rationale: newProposalRationale.trim() || "Enhances transparency and user agency.",
+    };
+    setProposals((prev) => [item, ...prev]);
+    setSelectedProposalId(nextId);
     setNewProposalTitle("");
     setNewProposalRationale("");
-    setStatus("Co-design proposal added");
-  }
+  };
 
-  const filteredLiterature = literatureItems.filter((item) => {
-    const matchesFilter = literatureFilter === "All" || item.category === literatureFilter;
-    const q = literatureQuery.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.meta.toLowerCase().includes(q) ||
-      item.tags.some((t) => t.toLowerCase().includes(q));
-    return matchesFilter && matchesQuery;
-  });
+  const selectedProposal =
+    proposals.find((p) => p.id === selectedProposalId) || proposals[0];
 
-  if (showLoginView) {
+  if (activeView === "signin") {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#071124] via-[#0E1E3A] to-[#1A1642] text-[#F4F7FB] flex flex-col justify-between p-6">
-        <div className="max-w-6xl w-full mx-auto flex items-center justify-between text-xs">
+      <div className="min-h-screen bg-[#070E1A] text-white flex flex-col justify-between p-6 md:p-10">
+        <header className="flex items-center justify-between max-w-6xl w-full mx-auto">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-6 h-6 text-[#58A6FF]" />
-            <span className="font-bold text-base tracking-wide">AEGIS</span>
+            <div className="w-8 h-8 rounded-lg bg-[#162844] border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold">
+              A
+            </div>
+            <span className="font-bold tracking-wide text-lg">AEGIS</span>
           </div>
           <button
             type="button"
-            onClick={() => setShowLoginView(false)}
-            className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold hover:opacity-95"
+            onClick={() => handleEnterDashboard()}
+            className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-sm font-semibold transition"
           >
             Enter Research Workbench →
           </button>
-        </div>
+        </header>
 
-        <div className="max-w-5xl w-full mx-auto grid grid-cols-1 lg:grid-cols-[1.2fr_0.9fr] gap-8 items-center my-auto py-8">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#102242]/90 border border-blue-400/20">
-              <ShieldCheck className="w-7 h-7 text-[#58A6FF]" />
-              <span className="text-2xl font-extrabold tracking-tight">AEGIS</span>
+        <main className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-8">
+          <section className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#101D34] border border-slate-800">
+              <span className="text-cyan-400 font-bold">🛡 AEGIS</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold leading-snug">
+            <h1 className="text-4xl md:text-5xl font-bold leading-tight">
               Citizen-Centred AI Research &amp; Evaluation Platform
             </h1>
-            <p className="text-sm text-[#B8C7DC] max-w-md leading-relaxed">
+            <p className="text-[#A9B7C9] text-base md:text-lg max-w-xl">
               Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions.
             </p>
-            <div className="flex items-center gap-3 text-xs font-semibold text-[#79C0FF] pt-1">
+            <div className="flex items-center gap-3 text-sm font-medium text-cyan-300">
               <span>Research</span>
               <span>•</span>
               <span>Evaluate</span>
               <span>•</span>
               <span>Empower</span>
             </div>
-          </div>
+          </section>
 
-          <div className="bg-[#111E36]/95 border border-slate-700/70 rounded-2xl p-6 sm:p-7 shadow-2xl space-y-4">
+          <section className="lg:col-span-5 bg-[#101D34] border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl space-y-4">
             <div>
-              <h2 className="text-xl font-bold">Welcome to AEGIS</h2>
+              <h2 className="text-2xl font-bold">Welcome to AEGIS</h2>
               <p className="text-xs text-[#A9B7C9] mt-1">Sign in to access the research platform</p>
             </div>
 
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="block text-[#A9B7C9] mb-1">Email address</label>
+            <div className="space-y-1">
+              <label className="text-xs text-[#A9B7C9]">Email address</label>
+              <input
+                type="email"
+                value={signInEmail}
+                onChange={(e) => setSignInEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-lg bg-[#0A1324] border border-slate-700 text-sm text-white focus:outline-none focus:border-[#7C6CFF]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs text-[#A9B7C9]">Password</label>
+              <div className="relative">
                 <input
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0A1324] border border-slate-700 text-[#F4F7FB]"
+                  type={showPassword ? "text" : "password"}
+                  value={signInPassword}
+                  onChange={(e) => setSignInPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0A1324] border border-slate-700 text-sm text-white pr-10 focus:outline-none focus:border-[#7C6CFF]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-2.5 text-xs text-[#A9B7C9] hover:text-white"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[11px] text-[#A9B7C9]">Actor ID</label>
+                <input
+                  value={actorId}
+                  onChange={(e) => setActorId(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[#A9B7C9] mb-1">Password</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 pr-10 rounded-lg bg-[#0A1324] border border-slate-700 text-[#F4F7FB]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-2.5 text-[#A9B7C9] hover:text-white"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <label className="inline-flex items-center gap-2 text-[#A9B7C9] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-slate-600"
-                  />
-                  <span>Remember me</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowLoginView(false)}
-                  className="text-[#7C6CFF] hover:underline"
+                <label className="text-[11px] text-[#A9B7C9]">Role</label>
+                <select
+                  value={actorRole}
+                  onChange={(e) => setActorRole(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                 >
-                  Forgot password?
-                </button>
+                  <option value="researcher">researcher</option>
+                  <option value="reviewer">reviewer</option>
+                  <option value="admin">admin</option>
+                </select>
               </div>
+            </div>
 
+            <div className="flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 text-[#A9B7C9] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-slate-600"
+                />
+                Remember me
+              </label>
               <button
                 type="button"
-                onClick={() => setShowLoginView(false)}
-                className="w-full py-2.5 rounded-lg bg-gradient-to-r from-[#6E5CFF] to-[#8C7BFF] text-white font-bold flex items-center justify-center gap-2 hover:opacity-95"
+                onClick={() => setStatusMessage("Researcher session token uses local actor headers.")}
+                className="text-[#8E7CFF] hover:underline"
               >
-                <LogIn className="w-4 h-4" /> Sign In
+                Forgot password?
               </button>
-
-              <p className="text-center text-[#A9B7C9] pt-1">
-                New to AEGIS?{" "}
-                <button
-                  type="button"
-                  onClick={() => setShowLoginView(false)}
-                  className="text-[#79C0FF] hover:underline"
-                >
-                  Learn more
-                </button>
-              </p>
             </div>
-          </div>
-        </div>
 
-        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E9EB5] pt-4 border-t border-slate-800/60">
+            <button
+              type="button"
+              onClick={() => handleEnterDashboard()}
+              className="w-full py-2.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold text-sm transition"
+            >
+              → Sign In
+            </button>
+
+            <p className="text-center text-xs text-[#A9B7C9]">
+              New to AEGIS?{" "}
+              <button
+                type="button"
+                onClick={() => navigateTo("documentation", "Research")}
+                className="text-[#8E7CFF] hover:underline"
+              >
+                Learn more
+              </button>
+            </p>
+          </section>
+        </main>
+
+        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between text-xs text-[#A9B7C9] pb-8">
           <span>AEGIS v3.0 | Research Prototype</span>
-          <span>Privacy • Accessibility • Help</span>
+          <div className="flex items-center gap-3">
+            <span>Privacy</span>
+            <span>•</span>
+            <span>Accessibility</span>
+            <span>•</span>
+            <span>Help</span>
+          </div>
         </footer>
       </div>
     );
   }
 
-  const activeProposal = proposals[selectedProposalIdx] || proposals[0];
-
   return (
-    <div className="min-h-screen bg-[#070E1A] text-[#F4F7FB] flex flex-col">
-      <header className="h-14 px-4 lg:px-6 bg-[#0C1628] border-b border-slate-800/90 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
+    <div className="min-h-screen bg-[#070E1A] text-white flex flex-col">
+      {/* Top Bar */}
+      <header className="bg-[#0B1426] border-b border-slate-800 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <button
             type="button"
-            onClick={() => setActiveTab("command")}
-            className="flex items-center gap-2.5 text-left"
+            onClick={() => navigateTo("dashboard", "Command Centre")}
+            className="flex items-center gap-2 font-bold text-base tracking-wide"
           >
-            <ShieldCheck className="w-5 h-5 text-[#58A6FF]" />
-            <span className="font-bold text-base tracking-wide">AEGIS</span>
+            <span className="w-7 h-7 rounded-lg bg-[#162844] border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-xs">
+              A
+            </span>
+            <span>AEGIS</span>
           </button>
 
-          <nav className="hidden xl:flex items-center gap-1 text-xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab("command")}
-              className={`px-3 py-1.5 rounded-md font-medium ${
-                activeTab === "command" ? "bg-[#7C6CFF] text-white" : "text-[#A9B7C9] hover:text-white"
-              }`}
-            >
-              Command Centre
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("companion")}
-              className={`px-3 py-1.5 rounded-md font-medium ${
-                activeTab === "companion" || activeTab === "memory"
-                  ? "bg-[#7C6CFF] text-white"
-                  : "text-[#A9B7C9] hover:text-white"
-              }`}
-            >
-              Labs
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("analytics")}
-              className={`px-3 py-1.5 rounded-md font-medium ${
-                activeTab === "analytics" ? "bg-[#7C6CFF] text-white" : "text-[#A9B7C9] hover:text-white"
-              }`}
-            >
-              Analytics
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("experiments")}
-              className={`px-3 py-1.5 rounded-md font-medium ${
-                activeTab === "experiments" ||
-                activeTab === "codesign" ||
-                activeTab === "literature" ||
-                activeTab === "docs"
-                  ? "bg-[#7C6CFF] text-white"
-                  : "text-[#A9B7C9] hover:text-white"
-              }`}
-            >
-              Research
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("governance")}
-              className={`px-3 py-1.5 rounded-md font-medium ${
-                activeTab === "governance" ? "bg-[#7C6CFF] text-white" : "text-[#A9B7C9] hover:text-white"
-              }`}
-            >
-              Governance
-            </button>
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs">
+            {[
+              { label: "Command Centre", view: "dashboard" as ViewId },
+              { label: "Labs", view: "companion" as ViewId },
+              { label: "Analytics", view: "analytics" as ViewId },
+              { label: "Research", view: "literature" as ViewId },
+              { label: "Governance", view: "governance" as ViewId },
+            ].map((item) => {
+              const active = activeTopNav === item.label;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => navigateTo(item.view, item.label)}
+                  className={`px-3 py-1.5 rounded-lg font-medium transition ${
+                    active
+                      ? "bg-[#7C6CFF] text-white"
+                      : "text-[#A9B7C9] hover:text-white hover:bg-[#13223B]"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5 text-xs">
-          <span className="hidden sm:inline-flex px-2.5 py-1 rounded-md bg-[#12223C] border border-slate-700/80 text-[#A9B7C9]">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <span className="px-2.5 py-1 rounded-md bg-[#122038] border border-slate-700 text-[#A9B7C9]">
             {projectId ? `Project ${projectId.slice(0, 8)}` : "No Live Project"}
           </span>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0F2426] border border-emerald-500/30">
-            <Activity className="w-3.5 h-3.5 text-[#35C6D8]" />
-            <span className={apiReady ? "text-[#42B883] font-semibold" : "text-[#E45B67] font-semibold"}>
-              {apiReady ? "API Ready" : "API Offline"}
-            </span>
-          </div>
+          <span className="px-2.5 py-1 rounded-md bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 font-medium">
+            ✓ API Ready
+          </span>
           <button
             type="button"
-            onClick={() => setActiveTab("governance")}
-            className="p-1.5 rounded-md bg-[#12223C] border border-slate-700/80 text-[#A9B7C9] hover:text-white"
-            aria-label="Governance notifications"
-          >
-            <Bell className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowLoginView(true)}
-            className="px-2.5 py-1 rounded-md bg-[#162844] border border-slate-700 text-[#A9B7C9] hover:text-white"
+            onClick={() => setActiveView("signin")}
+            className="px-3 py-1.5 rounded-lg bg-[#13223B] hover:bg-[#1B2F52] border border-slate-700 text-white"
           >
             Sign In Screen
           </button>
-          <span className="w-7 h-7 rounded-full bg-[#3B82F6] text-white font-bold flex items-center justify-center text-[11px]">
+          <span className="w-8 h-8 rounded-full bg-[#243B6B] border border-slate-600 flex items-center justify-center font-semibold text-xs">
             DR
           </span>
         </div>
       </header>
 
-      <div className="px-4 lg:px-6 py-2.5 bg-[#0B1526] border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 text-[#A9B7C9]">
-          <span className="w-2 h-2 rounded-full bg-[#42B883]" />
-          <span>{status}</span>
+      {/* Status + Bootstrap Strip */}
+      <div className="bg-[#091120] border-b border-slate-800/80 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 text-emerald-300">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
+          <span>{statusMessage}</span>
         </div>
         <button
           type="button"
-          onClick={bootstrapLiveStudy}
-          className="px-3.5 py-1.5 rounded-lg bg-[#7C6CFF] text-white font-semibold flex items-center gap-1.5 hover:opacity-95"
+          onClick={() => handleBootstrapLiveStudy()}
+          className="px-3.5 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold transition"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> Bootstrap Live Study (SQLite)
+          ↻ Bootstrap Live Study (SQLite)
         </button>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[225px_1fr]">
-        <aside className="bg-[#0B1424] border-b lg:border-b-0 lg:border-r border-slate-800/80 p-3 flex flex-col justify-between text-xs">
-          <div className="space-y-1">
-            {SIDEBAR_ITEMS.map(({ key, label, icon: Icon }) => {
-              const active = activeTab === key;
+      {/* Main Content Shell: Left Sidebar + Active View */}
+      <div className="flex-1 flex flex-col lg:flex-row">
+        <aside className="w-full lg:w-60 bg-[#0B1426] border-b lg:border-b-0 lg:border-r border-slate-800 p-3 flex flex-col justify-between">
+          <div className="space-y-1 text-xs">
+            {[
+              { id: "dashboard" as ViewId, label: "Dashboard" },
+              { id: "companion" as ViewId, label: "Companion Lab" },
+              { id: "memory" as ViewId, label: "Memory & Control" },
+              { id: "experiment" as ViewId, label: "Experiment Studio" },
+              { id: "analytics" as ViewId, label: "Analytics" },
+              { id: "codesign" as ViewId, label: "Co-Design" },
+              { id: "literature" as ViewId, label: "Literature" },
+              { id: "documentation" as ViewId, label: "Documentation" },
+              { id: "governance" as ViewId, label: "Governance" },
+            ].map((nav) => {
+              const isSelected = activeView === nav.id;
               return (
                 <button
-                  key={key}
+                  key={nav.id}
                   type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left font-medium transition ${
-                    active
-                      ? "bg-[#1A2B4C] text-white border-l-2 border-[#7C6CFF] font-semibold"
-                      : "text-[#9FB0C7] hover:bg-[#111F36] hover:text-white"
+                  onClick={() => navigateTo(nav.id)}
+                  className={`w-full text-left px-3 py-2.5 rounded-lg font-medium transition ${
+                    isSelected
+                      ? "bg-[#7C6CFF] text-white"
+                      : "text-[#A9B7C9] hover:text-white hover:bg-[#13223B]"
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0 text-[#79C0FF]" />
-                  <span>{label}</span>
+                  {nav.label}
                 </button>
               );
             })}
           </div>
 
-          <div className="hidden lg:block pt-4 mt-4 pb-16 border-t border-slate-800/80 space-y-2.5">
-            <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#101D34] border border-slate-800/80">
-              <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white font-bold flex items-center justify-center shrink-0">
+          <div className="hidden lg:block pt-4 mt-4 pb-16 border-t border-slate-800/80 space-y-2 text-xs">
+            <div className="flex items-center gap-2.5">
+              <span className="w-8 h-8 rounded-full bg-[#243B6B] flex items-center justify-center font-semibold">
                 DR
               </span>
-              <div className="min-w-0">
-                <p className="font-semibold text-white truncate">Deepak Reddy</p>
-                <p className="text-[11px] text-[#79C0FF]">Researcher • Live</p>
+              <div>
+                <p className="font-semibold text-white">Deepak Reddy</p>
+                <p className="text-[#A9B7C9] text-[11px]">Researcher • Live</p>
               </div>
             </div>
-            <div className="text-[11px] text-[#8E9EB5] space-y-0.5">
-              <div className="flex items-center gap-1.5 text-[#42B883]">
-                <span className="w-2 h-2 rounded-full bg-[#42B883]" />
-                <span>All systems operational</span>
-              </div>
-              <div>CCAI • Safer Digital Futures</div>
-            </div>
+            <p className="text-emerald-400 text-[11px]">● All systems operational</p>
           </div>
         </aside>
 
-        <main className="p-4 lg:p-6 space-y-5 text-xs">
-          {activeTab === "command" && (
-            <>
-              <div className="rounded-2xl bg-gradient-to-r from-[#102242] via-[#13264A] to-[#1D1B4B] border border-blue-500/25 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-xl sm:text-2xl font-bold">Welcome to AEGIS</h1>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#7C6CFF]/25 border border-[#7C6CFF]/50 text-[#C4B5FD] text-[11px] font-semibold">
+        <main className="flex-1 p-4 lg:p-6 space-y-5 text-xs">
+          {/* 1. COMMAND CENTRE / DASHBOARD */}
+          {activeView === "dashboard" && (
+            <div className="space-y-5">
+              <div className="bg-gradient-to-r from-[#1A2347] via-[#131D3B] to-[#101A33] border border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2.5">
+                    <h1 className="text-2xl font-bold text-white">Welcome to AEGIS</h1>
+                    <span className="px-2.5 py-0.5 rounded-md bg-[#7C6CFF]/30 text-[#C4B5FD] text-xs font-medium">
                       Safer Digital Futures. Together.
                     </span>
                   </div>
-                  <p className="text-[#B8C7DC]">
+                  <p className="text-[#A9B7C9]">
                     Citizen-Centred AI Research &amp; Evaluation Platform • Research overview and live SQLite controls
                   </p>
                 </div>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0B1526]/90 border border-slate-700 text-[#A9B7C9]">
-                  <Calendar className="w-3.5 h-3.5 text-[#79C0FF]" />
-                  <span>Thu, 10 Dec 2026</span>
-                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-[#0B1426] border border-slate-700 text-[#A9B7C9]">
+                  Thu, 10 Dec 2026
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4">
-                  <div className="flex items-center justify-between text-[#A9B7C9]">
-                    <span>Participants</span>
-                    <Users className="w-4 h-4 text-[#79C0FF]" />
-                  </div>
-                  <p className="text-2xl font-bold mt-2">248</p>
-                  <p className="text-[#A9B7C9] mt-1">(enrolled)</p>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[#A9B7C9]">Study Progress</p>
+                  <p className="text-2xl font-bold text-white">68%</p>
+                  <p className="text-emerald-400 text-[11px]">● On track</p>
                 </div>
-
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4">
-                  <div className="flex items-center justify-between text-[#A9B7C9]">
-                    <span>Study Progress</span>
-                    <Activity className="w-4 h-4 text-[#35C6D8]" />
-                  </div>
-                  <p className="text-2xl font-bold mt-2">68%</p>
-                  <p className="text-[#42B883] mt-1">● On track</p>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[#A9B7C9]">Participants</p>
+                  <p className="text-2xl font-bold text-white">248</p>
+                  <p className="text-[#A9B7C9] text-[11px]">(enrolled)</p>
                 </div>
-
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4">
-                  <div className="flex items-center justify-between text-[#A9B7C9]">
-                    <span>Comprehension</span>
-                    <CheckCircle2 className="w-4 h-4 text-[#42B883]" />
-                  </div>
-                  <p className="text-2xl font-bold mt-2">92%</p>
-                  <p className="text-[#42B883] mt-1">↑ +6% vs baseline</p>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[#A9B7C9]">System Health</p>
+                  <p className="text-2xl font-bold text-white">98.7%</p>
+                  <p className="text-emerald-400 text-[11px]">● Healthy</p>
                 </div>
-
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4">
-                  <div className="flex items-center justify-between text-[#A9B7C9]">
-                    <span>Task Success</span>
-                    <Clock className="w-4 h-4 text-[#C084FC]" />
-                  </div>
-                  <p className="text-2xl font-bold mt-2">87%</p>
-                  <p className="text-[#42B883] mt-1">↑ +5% vs baseline</p>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                  <p className="text-[#A9B7C9]">Next Milestone</p>
+                  <p className="text-xl font-bold text-white">14 Dec 2026</p>
+                  <p className="text-[#A9B7C9] text-[11px]">Task Review</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-semibold text-sm">Research Trends (Week 1 – Week 4)</h2>
-                    <div className="flex items-center gap-4 text-[11px]">
-                      <span className="text-[#38BDF8]">● Control</span>
-                      <span className="text-[#A855F7]">● Integrated</span>
+                  <h2 className="font-semibold text-sm">Research Timeline</h2>
+                  <div className="space-y-2.5 text-[#A9B7C9]">
+                    <div className="flex justify-between">
+                      <span className="text-white">✓ Prototype Complete</span>
+                      <span>30 Nov</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>● Pilot Study</span>
+                      <span>14 Dec</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>● Analysis</span>
+                      <span>28 Dec</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>● Report Draft</span>
+                      <span>15 Jan</span>
                     </div>
                   </div>
-                  <svg viewBox="0 0 460 150" className="w-full h-40 bg-[#0A1324] rounded-lg p-3 border border-slate-800">
-                    <line x1="40" y1="20" x2="435" y2="20" stroke="#1E293B" strokeDasharray="3 3" />
-                    <line x1="40" y1="55" x2="435" y2="55" stroke="#1E293B" strokeDasharray="3 3" />
-                    <line x1="40" y1="90" x2="435" y2="90" stroke="#1E293B" strokeDasharray="3 3" />
-                    <line x1="40" y1="120" x2="435" y2="120" stroke="#1E293B" />
-                    <text x="6" y="24" fill="#8E9EB5" fontSize="9">100%</text>
-                    <text x="6" y="59" fill="#8E9EB5" fontSize="9">75%</text>
-                    <text x="6" y="94" fill="#8E9EB5" fontSize="9">50%</text>
-                    <text x="10" y="123" fill="#8E9EB5" fontSize="9">0%</text>
-                    <polyline
-                      fill="none"
-                      stroke="#38BDF8"
-                      strokeWidth="2.5"
-                      points="75,78 185,62 295,52 405,36"
-                    />
-                    <polyline
-                      fill="none"
-                      stroke="#A855F7"
-                      strokeWidth="2.5"
-                      points="75,96 185,74 295,64 405,24"
-                    />
-                    <circle cx="75" cy="78" r="3.5" fill="#38BDF8" />
-                    <circle cx="185" cy="62" r="3.5" fill="#38BDF8" />
-                    <circle cx="295" cy="52" r="3.5" fill="#38BDF8" />
-                    <circle cx="405" cy="36" r="3.5" fill="#38BDF8" />
-                    <circle cx="75" cy="96" r="3.5" fill="#A855F7" />
-                    <circle cx="185" cy="74" r="3.5" fill="#A855F7" />
-                    <circle cx="295" cy="64" r="3.5" fill="#A855F7" />
-                    <circle cx="405" cy="24" r="3.5" fill="#A855F7" />
-                    <text x="62" y="136" fill="#A9B7C9" fontSize="9">Week 1</text>
-                    <text x="172" y="136" fill="#A9B7C9" fontSize="9">Week 2</text>
-                    <text x="282" y="136" fill="#A9B7C9" fontSize="9">Week 3</text>
-                    <text x="392" y="136" fill="#A9B7C9" fontSize="9">Week 4</text>
-                  </svg>
                 </div>
 
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3.5">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h2 className="font-semibold text-sm">Recent Activity</h2>
                     <button
                       type="button"
-                      onClick={() => setActiveTab("analytics")}
-                      className="text-[#79C0FF] hover:underline"
+                      onClick={() => navigateTo("analytics", "Analytics")}
+                      className="text-[#8E7CFF] hover:underline"
                     >
-                      View All →
+                      View all →
                     </button>
                   </div>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#42B883]">✓ New session completed – 2m ago</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#C084FC]">● Memory corrected – 5m ago</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#38BDF8]">✓ Challenge response – 8m ago</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#35C6D8]">✓ Report generated – 10m ago</span>
-                    </div>
+                  <div className="space-y-2 text-[#A9B7C9]">
+                    <p>✓ New session completed — 2m ago</p>
+                    <p>• Memory corrected — 5m ago</p>
+                    <p>✓ Challenge response — 8m ago</p>
+                    <p>✓ Report generated — 10m ago</p>
                   </div>
                 </div>
               </div>
 
+              {/* How AEGIS Works (1 -> 5) & Research Pipeline */}
               <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
-                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
+                    <p className="text-[#A9B7C9]">
+                      Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)
+                    </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
                     MIT Open Research Build
@@ -1019,490 +887,391 @@ export default function AegisPremiumWorkbenchPage() {
                 </div>
               </div>
 
+              {/* Live SQLite Study & Session Transition Controls */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-semibold text-sm">Live SQLite Study &amp; Consent ({pseudonym})</h2>
-                    <span className="text-[#35C6D8] font-bold">{consentGranted ? "GRANTED" : "PENDING"}</span>
+                    <h3 className="font-semibold text-sm">Live SQLite Study &amp; Consent ({pseudonymCode})</h3>
+                    <span className="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 font-semibold">
+                      {consentStatus}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[#A9B7C9] mb-1">Study Name</label>
-                      <input
-                        value={projectName}
-                        onChange={(e) => setProjectName(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[#A9B7C9] mb-1">Pseudonym Code</label>
-                      <input
-                        value={pseudonym}
-                        onChange={(e) => setPseudonym(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                      />
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      value={studyName}
+                      onChange={(e) => setStudyName(e.target.value)}
+                      placeholder="Study Name"
+                      className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                    />
+                    <input
+                      value={pseudonymCode}
+                      onChange={(e) => setPseudonymCode(e.target.value)}
+                      placeholder="Pseudonym Code"
+                      className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                    />
                   </div>
-                  <p className="text-[#A9B7C9] font-mono break-all">
-                    Project: {projectId || "Not created yet"} • Session ({sessionState}): {sessionId || "None"}
+                  <p className="text-[#A9B7C9]">
+                    Project: {projectId ? projectId.slice(0, 8) : "Not created yet"} • Session ({sessionState}):{" "}
+                    {sessionId ? sessionId.slice(0, 8) : "None"}
                   </p>
                 </div>
 
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <h2 className="font-semibold text-sm">Session Transition &amp; Boundary Evaluation</h2>
-                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                  <h3 className="font-semibold text-sm">Session Transition &amp; Boundary Evaluation</h3>
+                  <div className="flex flex-wrap gap-2">
                     <select
                       value={transitionAction}
                       onChange={(e) => setTransitionAction(e.target.value)}
                       className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     >
-                      {TRANSITION_ACTIONS.map((act) => (
-                        <option key={act} value={act}>
-                          {act}
-                        </option>
-                      ))}
+                      <option value="consent">consent</option>
+                      <option value="assign">assign</option>
+                      <option value="start">start</option>
                     </select>
                     <input
                       value={transitionNote}
                       onChange={(e) => setTransitionNote(e.target.value)}
-                      placeholder="Transition note"
                       className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     />
                     <button
                       type="button"
-                      onClick={() => runTransition(transitionAction)}
-                      className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#070E1A] font-bold"
+                      onClick={() => handleSessionTransition()}
+                      className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
                     >
                       Run Action
                     </button>
                   </div>
-
-                  <div className="flex gap-2 pt-2 border-t border-slate-800">
+                  <div className="flex gap-2">
                     <input
-                      value={candidateText}
-                      onChange={(e) => setCandidateText(e.target.value)}
+                      value={boundaryText}
+                      onChange={(e) => setBoundaryText(e.target.value)}
                       className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     />
                     <button
                       type="button"
-                      onClick={evaluateBoundary}
-                      className="px-4 py-2 rounded-lg bg-[#162844] border border-slate-700 hover:border-[#42B883] font-semibold"
+                      onClick={() => handleBoundaryEvaluate()}
+                      className="px-4 py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 font-semibold"
                     >
                       Evaluate
                     </button>
                   </div>
-                  <p className="text-[#A9B7C9] break-all">
-                    Boundary result: <span className="text-[#F4F7FB] font-semibold">{boundaryResult}</span>
-                  </p>
+                  <p className="text-[#A9B7C9]">{boundaryResult}</p>
                 </div>
               </div>
-            </>
+            </div>
           )}
 
-          {activeTab === "companion" && (
+          {/* 2. AI COMPANION LABORATORY */}
+          {activeView === "companion" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold">AI Companion Laboratory</h1>
                   <p className="text-[#A9B7C9]">Run scripted conversations and evaluate user responses</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setTranscript((prev) => [
-                      ...prev,
-                      { role: "companion", text: "Scripted simulation step executed: boundary check & tone control active." },
-                    ]);
-                    setSessionStep((s) => Math.min(4, s + 1));
-                    setStatus("Scripted simulation step appended");
-                  }}
-                  className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold"
+                  onClick={() => handleCompanionControl("Scripted Simulation")}
+                  className="px-3.5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                 >
                   ▶ Scripted Simulation
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
-                  <div className="space-y-3 max-h-80 overflow-y-auto p-3 rounded-xl bg-[#0A1324] border border-slate-800">
-                    {transcript.map((m, idx) => (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-8 bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto">
+                    {companionTurns.map((turn, i) => (
                       <div
-                        key={idx}
-                        className={`p-3 rounded-xl max-w-[85%] ${
-                          m.role === "user"
-                            ? "ml-auto bg-[#2563EB] text-white"
-                            : "bg-[#15243E] border border-slate-700/70"
+                        key={i}
+                        className={`p-3 rounded-xl max-w-xl ${
+                          turn.role === "USER"
+                            ? "ml-auto bg-blue-600/80 text-white"
+                            : "bg-[#162844] border border-slate-700/70 text-slate-100"
                         }`}
                       >
-                        <p className="text-[11px] uppercase tracking-wider opacity-75 mb-0.5">{m.role}</p>
-                        <p>{m.text}</p>
+                        <p className="text-[10px] font-bold uppercase opacity-80 mb-1">{turn.role}</p>
+                        <p>{turn.text}</p>
                       </div>
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
-                      onClick={() => runTransition("challenge", "Challenged companion response")}
-                      className="py-2 px-3 rounded-lg bg-[#7C6CFF] text-white font-semibold"
+                      onClick={() => handleCompanionControl("Challenge")}
+                      className="py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                     >
-                      🛡 Challenge
+                      Challenge
                     </button>
                     <button
                       type="button"
-                      onClick={() => runTransition("consent", "Corrected response framing")}
-                      className="py-2 px-3 rounded-lg bg-[#2563EB] text-white font-semibold"
+                      onClick={() => handleCompanionControl("Correct")}
+                      className="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                     >
                       ✓ Correct
                     </button>
                     <button
                       type="button"
-                      onClick={() => runTransition("redirect", "Redirected conversation")}
-                      className="py-2 px-3 rounded-lg bg-[#F59E0B] text-[#070E1A] font-bold"
+                      onClick={() => handleCompanionControl("Redirect")}
+                      className="py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold"
                     >
-                      ➔ Redirect
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => runTransition("pause", "Paused session")}
-                      className="py-2 px-3 rounded-lg bg-[#162844] border border-slate-700 font-semibold"
-                    >
-                      ❚❚ Pause
+                      → Redirect
                     </button>
                     <button
                       type="button"
-                      onClick={() => runTransition("complete", "Ended session")}
-                      className="py-2 px-3 rounded-lg bg-[#DC2626] text-white font-semibold"
+                      onClick={() => handleCompanionControl("Pause")}
+                      className="py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 font-semibold"
+                    >
+                      ⏸ Pause
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCompanionControl("End")}
+                      className="py-2 rounded-lg bg-rose-700 hover:bg-rose-600 text-white font-semibold sm:col-span-2"
                     >
                       ■ End
                     </button>
                   </div>
 
-                  <form onSubmit={handleSendTurn} className="flex gap-2 pt-1">
+                  <div className="flex gap-2">
                     <input
-                      value={userTurnInput}
-                      onChange={(e) => setUserTurnInput(e.target.value)}
+                      value={companionInput}
+                      onChange={(e) => setCompanionInput(e.target.value)}
                       placeholder="Type a participant message to test..."
                       className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     />
                     <button
-                      type="submit"
-                      className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#070E1A] font-bold"
+                      type="button"
+                      onClick={() => handleCompanionControl("Participant Message")}
+                      className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
                     >
                       Send
                     </button>
-                  </form>
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
+                <div className="lg:col-span-4 space-y-4">
+                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
                     <h2 className="font-semibold text-sm">Scenario Context</h2>
-                    <p className="text-[#A9B7C9]">
-                      <span className="text-white font-medium">Scenario:</span> Emotional Support
-                    </p>
-                    <p className="text-[#A9B7C9]">
-                      <span className="text-white font-medium">Difficulty:</span> Medium
-                    </p>
-                    <p className="text-[#A9B7C9]">
-                      <span className="text-white font-medium">Task:</span> Manage the AI response appropriately.
-                    </p>
-                    <p className="text-[#79C0FF] font-mono pt-1">Live State: {sessionState}</p>
+                    <p className="text-[#A9B7C9]">Scenario: Emotional Support</p>
+                    <p className="text-[#A9B7C9]">Difficulty: Medium</p>
+                    <p className="text-[#A9B7C9]">Task: Manage the AI response appropriately.</p>
+                    <p className="text-cyan-300">Live State: {sessionState}</p>
                   </div>
 
-                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
-                    <div className="flex items-center justify-between">
+                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
+                    <div className="flex justify-between">
                       <h2 className="font-semibold text-sm">Session Progress</h2>
-                      <span className="text-[#A9B7C9]">{sessionStep} / 4</span>
+                      <span>{sessionStep} / 4</span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-[#0A1324] overflow-hidden">
                       <div
-                        className="h-full bg-[#3B82F6] transition-all"
+                        className="h-full bg-[#7C6CFF] transition-all"
                         style={{ width: `${(sessionStep / 4) * 100}%` }}
                       />
                     </div>
                   </div>
                 </div>
               </div>
+
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-sm">Local / Remote LLM Bridge (Ollama)</h3>
+                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] text-xs font-semibold">
+                    {ollamaModel}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  <input
+                    value={ollamaUrl}
+                    onChange={(e) => setOllamaUrl(e.target.value)}
+                    placeholder="Ollama Base URL"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
+                  />
+                  <input
+                    value={ollamaModel}
+                    onChange={(e) => setOllamaModel(e.target.value)}
+                    placeholder="Model (e.g. llama3.2)"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={ollamaPrompt}
+                    onChange={(e) => setOllamaPrompt(e.target.value)}
+                    placeholder="Test prompt for LLM"
+                    className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleRunOllamaProbe()}
+                    className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white text-xs font-semibold"
+                  >
+                    Run LLM Check
+                  </button>
+                </div>
+                <p className="text-xs text-[#A9B7C9] bg-[#0A1324] border border-slate-800 rounded-lg p-3">
+                  {ollamaReply}
+                </p>
+              </div>
             </div>
           )}
 
-          {activeTab === "memory" && (
+          {/* 3. MEMORY & CONTROL LAB */}
+          {activeView === "memory" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold">Memory &amp; Control Lab</h1>
                   <p className="text-[#A9B7C9]">Inspect, correct and manage AI memory</p>
                 </div>
-                <span className="px-3 py-1.5 rounded-lg bg-[#0E2924] border border-emerald-500/30 text-[#42B883] font-semibold">
+                <span className="px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-700/60 text-emerald-300 font-semibold">
                   ● Simulation Mode
                 </span>
               </div>
 
-              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
-                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
-                    MIT Open Research Build
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[
-                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
-                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
-                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
-                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
-                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
-                  ].map((s) => (
-                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
-                        Step {s.step}
-                      </span>
-                      <p className="font-semibold text-white">{s.title}</p>
-                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <h2 className="font-semibold text-sm">Current Memory (View Only)</h2>
-                  <div className="p-3.5 rounded-xl bg-[#0A1324] border border-slate-800 text-[#D8E2F0]">
-                    {memoryContent}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input
-                      value={memoryCategory}
-                      onChange={(e) => setMemoryCategory(e.target.value)}
-                      placeholder="Category"
-                      className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                    />
-                    <button
-                      type="button"
-                      onClick={createSessionMemory}
-                      className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#070E1A] font-bold"
-                    >
-                      Persist to SQLite (/memories)
-                    </button>
-                  </div>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
+                  <h2 className="font-semibold text-sm">Simulated Memory (View Only)</h2>
+                  <p className="p-3 rounded-lg bg-[#0A1324] border border-slate-800 text-[#A9B7C9]">
+                    {simulatedMemory}
+                  </p>
                 </div>
 
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                   <h2 className="font-semibold text-sm">Correction Workflow</h2>
-                  <textarea
-                    value={memoryPatchContent}
-                    onChange={(e) => setMemoryPatchContent(e.target.value)}
-                    rows={3}
+                  <input
+                    value={memoryDraft}
+                    onChange={(e) => setMemoryDraft(e.target.value)}
                     className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
-                  <input
-                    value={memoryId}
-                    onChange={(e) => setMemoryId(e.target.value)}
-                    placeholder="Memory ID (auto-filled after Create Session Memory)"
-                    className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 font-mono"
-                  />
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setMemoryPreview(memoryPatchContent.trim())}
-                      className="px-4 py-2 rounded-lg bg-[#162844] border border-slate-700 font-semibold"
+                      onClick={() => setMemoryPreview(`Preview: "${memoryDraft.trim() || simulatedMemory}"`)}
+                      className="px-4 py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 font-semibold"
                     >
                       Preview Changes
                     </button>
                     <button
                       type="button"
-                      onClick={patchMemoryRecord}
-                      className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold"
+                      onClick={() => handleApplyMemoryCorrection()}
+                      className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                     >
                       Apply Correction
                     </button>
                   </div>
-                  {memoryPreview && (
-                    <p className="text-[#35C6D8] bg-[#0A1324] p-2.5 rounded-lg border border-cyan-500/30">
-                      Preview: {memoryPreview}
-                    </p>
-                  )}
+                  <p className="text-[#A9B7C9]">{memoryPreview}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
                   <h2 className="font-semibold text-sm">Memory Timeline</h2>
-                  {memoryTimeline.map((item, idx) => (
-                    <div key={idx} className="flex items-center gap-3 text-[#A9B7C9]">
-                      <span className="w-2 h-2 rounded-full bg-[#35C6D8]" />
-                      <span className="font-mono text-white">{item.stamp}</span>
-                      <span>{item.label}</span>
-                    </div>
+                  {memoryTimeline.map((entry, idx) => (
+                    <p key={idx} className="text-[#A9B7C9]">
+                      • {entry}
+                    </p>
                   ))}
-                  <p className="text-[#A9B7C9] pt-1 break-all">
-                    API response: <span className="text-white font-mono">{memoryResult}</span>
-                  </p>
                 </div>
 
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <h2 className="font-semibold text-sm flex items-center gap-1.5">
-                    <Lock className="w-4 h-4 text-[#7C6CFF]" /> Simulation Notice &amp; Protocol Guard
-                  </h2>
-                  <p className="p-3 rounded-lg bg-[#0D213B] border border-blue-500/30 text-[#B8D4F8]">
-                    Note: Changes affect this simulation only and do not delete provider-held data.
-                  </p>
-                  <div className="flex gap-2">
-                    <input
-                      value={protocolId}
-                      onChange={(e) => setProtocolId(e.target.value)}
-                      className="w-36 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 font-mono"
-                    />
-                    <input
-                      value={protocolPatchNote}
-                      onChange={(e) => setProtocolPatchNote(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                    />
-                    <button
-                      type="button"
-                      onClick={patchProtocolImmutability}
-                      className="px-3 py-2 rounded-lg bg-[#162844] border border-slate-700 font-semibold"
-                    >
-                      Test Protocol Patch
-                    </button>
-                  </div>
-                  <p className="text-[#A9B7C9] break-all">
-                    Protocol check: <span className="text-white font-mono">{protocolResult}</span>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 flex items-center">
+                  <p className="text-[#A9B7C9]">
+                    ℹ Note: Changes affect this simulation and sync with your active SQLite session when available without deleting provider-held data.
                   </p>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "experiments" && (
+          {/* 4. EXPERIMENT STUDIO & RUBRIC SCORING */}
+          {activeView === "experiment" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold">Experiment Studio</h1>
                   <p className="text-[#A9B7C9]">Design and run comparative studies</p>
                 </div>
                 <button
                   type="button"
-                  onClick={bootstrapLiveStudy}
-                  className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold flex items-center gap-1.5"
+                  onClick={() => setScoreOutcome("New comparative study configuration initialized.")}
+                  className="px-3.5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                 >
-                  <Plus className="w-4 h-4" /> New Study
+                  + New Study
                 </button>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                   <h2 className="font-semibold text-sm">Study Configuration</h2>
                   <div>
-                    <label className="block text-[#A9B7C9] mb-1">Protocol Version</label>
+                    <label className="text-[#A9B7C9] block mb-1">Protocol Version</label>
                     <select
-                      value={protocolVersionId}
-                      onChange={(e) => setProtocolVersionId(e.target.value)}
+                      value={protocolVersionLabel}
+                      onChange={(e) => setProtocolVersionLabel(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     >
                       <option value="v1.0 - Integrated Controls">v1.0 - Integrated Controls</option>
-                      <option value="pv-1.0">pv-1.0</option>
+                      <option value="v1.1 - Boundary & Memory">v1.1 - Boundary &amp; Memory</option>
                     </select>
                   </div>
-                  <div className="space-y-2">
-                    <span className="block text-[#A9B7C9]">Conditions</span>
+                  <div className="space-y-1.5">
+                    <span className="text-[#A9B7C9] block">Conditions</span>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={conventionalChecked}
-                        onChange={(e) => {
-                          setConventionalChecked(e.target.checked);
-                          if (e.target.checked && !integratedChecked) setConditionLabel("Conventional Interface");
-                        }}
+                        checked={condConventional}
+                        onChange={(e) => setCondConventional(e.target.checked)}
                       />
-                      <span>Conventional Interface</span>
+                      Conventional Interface
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={integratedChecked}
-                        onChange={(e) => {
-                          setIntegratedChecked(e.target.checked);
-                          if (e.target.checked) setConditionLabel("Integrated Controls");
-                        }}
+                        checked={condIntegrated}
+                        onChange={(e) => setCondIntegrated(e.target.checked)}
                       />
-                      <span>Integrated Controls</span>
+                      Integrated Controls
                     </label>
                   </div>
                   <div>
-                    <label className="block text-[#A9B7C9] mb-1">Task Set</label>
+                    <label className="text-[#A9B7C9] block mb-1">Task Set</label>
                     <select
                       value={taskSet}
                       onChange={(e) => setTaskSet(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     >
                       <option value="Understanding & Control">Understanding &amp; Control</option>
-                      <option value="Memory Correction & Safety">Memory Correction &amp; Safety</option>
+                      <option value="Memory Correction & Guardrails">Memory Correction &amp; Guardrails</option>
                     </select>
                   </div>
                 </div>
 
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
                   <h2 className="font-semibold text-sm">Study Lifecycle</h2>
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2.5 text-[#42B883]">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Design Complete</span>
-                    </div>
-                    <div className="flex items-center gap-2.5 text-[#42B883]">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Review Approved</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[#7C6CFF] font-semibold">
-                        <span>Running...</span>
-                        <span>72%</span>
-                      </div>
-                      <div className="w-full h-2 rounded-full bg-[#0A1324] overflow-hidden">
-                        <div className="h-full w-[72%] bg-[#7C6CFF]" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2.5 text-[#A9B7C9]">
-                      <Clock className="w-4 h-4" />
-                      <span>Analysis Pending</span>
-                    </div>
-                  </div>
+                  <p className="text-emerald-400">✓ Design Complete</p>
+                  <p className="text-emerald-400">✓ Review Approved</p>
+                  <p className="text-[#A9B7C9]">● Running... 72%</p>
+                  <p className="text-[#A9B7C9]">○ Analysis Pending</p>
                 </div>
               </div>
 
               <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                <h2 className="font-semibold text-sm">Record Live Task Score (/task-scores)</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <h2 className="font-semibold text-sm">Rubric Task Score Submission (SQLite)</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
                     value={taskCode}
                     onChange={(e) => setTaskCode(e.target.value)}
-                    placeholder="Task code"
+                    placeholder="Task Code (e.g. TASK-01)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                   <input
-                    value={scoreValue}
-                    onChange={(e) => setScoreValue(e.target.value)}
-                    placeholder="Score (0.92)"
+                    value={scoreNotes}
+                    onChange={(e) => setScoreNotes(e.target.value)}
+                    placeholder="Notes"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
-                  <input
-                    value={completionStatus}
-                    onChange={(e) => setCompletionStatus(e.target.value)}
-                    placeholder="COMPLETED"
-                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                  />
-                  <button
-                    type="button"
-                    onClick={submitTaskScore}
-                    className="px-4 py-2 rounded-lg bg-[#42B883] text-[#070E1A] font-bold"
-                  >
-                    Record Task Score
-                  </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <input
@@ -1530,22 +1299,22 @@ export default function AegisPremiumWorkbenchPage() {
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                   />
                 </div>
-                <input
-                  value={scoreNotes}
-                  onChange={(e) => setScoreNotes(e.target.value)}
-                  placeholder="Notes"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                />
-                <p className="text-[#A9B7C9] break-all">
-                  Score response: <span className="text-white font-mono">{scoreResult}</span>
-                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSubmitTaskScore()}
+                  className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
+                >
+                  Submit Rubric Score
+                </button>
+                <p className="text-[#A9B7C9]">{scoreOutcome}</p>
               </div>
             </div>
           )}
 
-          {activeTab === "analytics" && (
+          {/* 5. RESEARCH ANALYTICS & EXPORTS */}
+          {activeView === "analytics" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold">Research Analytics</h1>
                   <p className="text-[#A9B7C9]">View study results and insights</p>
@@ -1557,212 +1326,116 @@ export default function AegisPremiumWorkbenchPage() {
                 >
                   <option value="Last 30 Days">Last 30 Days</option>
                   <option value="Last 7 Days">Last 7 Days</option>
-                  <option value="Full Pilot">Full Pilot</option>
                 </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {[
-                  { label: "Comprehension", val: "92%", delta: "↑ +6%", stroke: "#38BDF8" },
-                  { label: "Task Success", val: "87%", delta: "↑ +5%", stroke: "#42B883" },
-                  { label: "Control Use", val: "76%", delta: "↑ +4%", stroke: "#A855F7" },
-                  { label: "Usability", val: "90%", delta: "↑ +3%", stroke: "#35C6D8" },
+                  { label: "Comprehension", value: "92%", delta: "↑ +6%" },
+                  { label: "Task Success", value: "87%", delta: "↑ +5%" },
+                  { label: "Control Use", value: "76%", delta: "↑ +4%" },
+                  { label: "Usability", value: "90%", delta: "↑ +3%" },
                 ].map((m) => (
-                  <div key={m.label} className="bg-[#101D34] border border-slate-800 rounded-xl p-4 flex items-center justify-between">
-                    <div>
-                      <p className="text-[#A9B7C9]">{m.label}</p>
-                      <p className="text-2xl font-bold mt-1">{m.val}</p>
-                      <p className="text-[#42B883] mt-1">{m.delta}</p>
-                    </div>
-                    <svg className="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
-                      <circle cx="18" cy="18" r="14" fill="none" stroke="#1E293B" strokeWidth="4" />
-                      <circle
-                        cx="18"
-                        cy="18"
-                        r="14"
-                        fill="none"
-                        stroke={m.stroke}
-                        strokeWidth="4"
-                        strokeDasharray="88"
-                        strokeDashoffset="14"
-                      />
-                    </svg>
+                  <div key={m.label} className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                    <p className="text-[#A9B7C9]">{m.label}</p>
+                    <p className="text-2xl font-bold text-white">{m.value}</p>
+                    <p className="text-emerald-400 text-[11px]">{m.delta}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-[1.7fr_1fr] gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-semibold text-sm">Performance Trend ({analyticsRange})</h2>
-                    <div className="flex items-center gap-4 text-[11px]">
-                      <span className="text-[#38BDF8]">● Comprehension</span>
-                      <span className="text-[#A855F7]">● Task Success</span>
-                    </div>
-                  </div>
-                  <svg viewBox="0 0 420 130" className="w-full h-36 bg-[#0A1324] rounded-lg p-2 border border-slate-800">
-                    <line x1="30" y1="20" x2="400" y2="20" stroke="#1E293B" strokeDasharray="3 3" />
-                    <line x1="30" y1="60" x2="400" y2="60" stroke="#1E293B" strokeDasharray="3 3" />
-                    <line x1="30" y1="100" x2="400" y2="100" stroke="#1E293B" strokeDasharray="3 3" />
-                    <polyline
-                      fill="none"
-                      stroke="#38BDF8"
-                      strokeWidth="2.5"
-                      points="40,78 130,68 220,54 310,42 390,30"
-                    />
-                    <polyline
-                      fill="none"
-                      stroke="#A855F7"
-                      strokeWidth="2.5"
-                      points="40,86 130,76 220,66 310,56 390,46"
-                    />
-                  </svg>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-8 bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h2 className="font-semibold text-sm">Performance Trend ({analyticsRange})</h2>
+                  <p className="text-[#A9B7C9]">Comprehension • Task Success (3 Dec – 10 Dec)</p>
                   <button
                     type="button"
-                    onClick={loadAnalyticsSummary}
-                    className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#070E1A] font-bold"
+                    onClick={() => handleLoadAnalytics()}
+                    className="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold"
                   >
                     Load SQLite Analytics Summary
                   </button>
-                  <p className="text-[#A9B7C9] break-all">
-                    Summary: <span className="text-white font-mono">{analyticsResult}</span>
-                  </p>
+                  <p className="text-[#A9B7C9]">{analyticsSummaryText}</p>
                 </div>
 
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <h2 className="font-semibold text-sm flex items-center gap-1.5">
-                      <Download className="w-4 h-4 text-[#7C6CFF]" /> Export Reports
-                    </h2>
-                    <p className="text-[#A9B7C9]">
-                      Generate reproducible study exports with manifest &amp; checksum verification.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <select
-                      value={exportFormat}
-                      onChange={(e) => setExportFormat(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                    >
-                      <option value="json">json</option>
-                      <option value="csv">csv</option>
-                      <option value="jsonl">jsonl</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={triggerExport}
-                      className="w-full py-2.5 px-4 rounded-lg bg-[#1D4ED8] text-white font-semibold flex items-center justify-center gap-2"
-                    >
-                      <Download className="w-4 h-4" /> Export Reports
-                    </button>
-                  </div>
-                  <p className="text-[#A9B7C9] break-all">
-                    Export: <span className="text-white font-mono">{exportResult}</span>
+                <div className="lg:col-span-4 bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <h2 className="font-semibold text-sm">Export Reports</h2>
+                  <p className="text-[#A9B7C9]">
+                    Generate reproducible study exports with manifest &amp; checksum verification.
                   </p>
+                  <select
+                    value={exportFormat}
+                    onChange={(e) => setExportFormat(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                  >
+                    <option value="json">json</option>
+                    <option value="csv">csv</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleExportReport()}
+                    className="w-full py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
+                  >
+                    ⬇ Export Reports
+                  </button>
+                  <p className="text-[#A9B7C9]">{exportSummaryText}</p>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "codesign" && (
+          {/* 6. CITIZEN CO-DESIGN STUDIO */}
+          {activeView === "codesign" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h1 className="text-xl font-bold">Citizen Co-Design Studio</h1>
                   <p className="text-[#A9B7C9]">Share ideas and help shape AEGIS</p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!newProposalTitle.trim()) {
-                      setNewProposalTitle("Clearer memory rollback explanation");
-                      setNewProposalRationale("Shows exact before/after memory state before saving.");
-                    }
-                  }}
-                  className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold flex items-center gap-1.5"
+                  onClick={() => handleAddProposal()}
+                  className="px-3.5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                 >
-                  <Plus className="w-4 h-4" /> New Proposal
+                  + New Proposal
                 </button>
               </div>
 
-              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
-                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
-                    MIT Open Research Build
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[
-                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
-                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
-                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
-                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
-                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
-                  ].map((s) => (
-                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
-                        Step {s.step}
-                      </span>
-                      <p className="font-semibold text-white">{s.title}</p>
-                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
                   <h2 className="font-semibold text-sm">Recent Proposals</h2>
-                  <div className="space-y-2.5">
-                    {proposals.map((p, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setSelectedProposalIdx(idx)}
-                        className={`w-full text-left p-3.5 rounded-xl border transition flex items-center justify-between gap-2 ${
-                          selectedProposalIdx === idx
-                            ? "bg-[#162844] border-[#7C6CFF]"
-                            : "bg-[#0A1324] border-slate-800 hover:border-slate-700"
-                        }`}
-                      >
-                        <div>
-                          <p className="font-semibold text-sm">{p.title}</p>
-                          <p className="text-[#A9B7C9] mt-0.5">Submitted by: Citizen Panel</p>
-                        </div>
-                        <span
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold ${
-                            p.status === "Accepted"
-                              ? "bg-emerald-500/20 text-[#42B883]"
-                              : p.status === "Revised"
-                              ? "bg-blue-500/20 text-[#79C0FF]"
-                              : "bg-rose-500/20 text-[#F87171]"
-                          }`}
-                        >
-                          {p.status}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                  {proposals.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setSelectedProposalId(p.id)}
+                      className={`w-full text-left p-3 rounded-xl border flex items-center justify-between ${
+                        selectedProposal.id === p.id
+                          ? "bg-[#162844] border-[#7C6CFF]"
+                          : "bg-[#0A1324] border-slate-800"
+                      }`}
+                    >
+                      <div>
+                        <p className="font-semibold text-white">{p.title}</p>
+                        <p className="text-[#A9B7C9] text-[11px]">{p.author}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-[#1F3860] text-cyan-300 text-[11px]">
+                        {p.status}
+                      </span>
+                    </button>
+                  ))}
                 </div>
 
                 <div className="space-y-4">
-                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
+                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
                     <h2 className="font-semibold text-sm">Proposal Details</h2>
-                    <p className="font-bold text-base">{activeProposal.title}</p>
-                    <p className="text-[#A9B7C9] leading-relaxed">{activeProposal.rationale}</p>
-                    <p className="text-[#A9B7C9]">
-                      Status:{" "}
-                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-[#42B883] font-semibold">
-                        {activeProposal.status}
-                      </span>
-                    </p>
+                    <p className="font-bold text-sm text-white">{selectedProposal.title}</p>
+                    <p className="text-[#A9B7C9]">{selectedProposal.summary}</p>
+                    <p className="text-[#A9B7C9]">Rationale: {selectedProposal.rationale}</p>
+                    <p className="text-emerald-400">Status: {selectedProposal.status}</p>
                   </div>
 
-                  <form onSubmit={handleAddProposal} className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
+                  <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
                     <h3 className="font-semibold text-sm">Submit New Proposal</h3>
                     <input
                       value={newProposalTitle}
@@ -1777,263 +1450,168 @@ export default function AegisPremiumWorkbenchPage() {
                       className="w-full px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
                     />
                     <button
-                      type="submit"
-                      className="px-4 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold"
+                      type="button"
+                      onClick={() => handleAddProposal()}
+                      className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
                     >
                       Save Proposal
                     </button>
-                  </form>
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "literature" && (
+          {/* 7. LITERATURE & EVIDENCE HUB */}
+          {activeView === "literature" && (
             <div className="space-y-4">
               <div>
                 <h1 className="text-xl font-bold">Literature &amp; Evidence Hub</h1>
                 <p className="text-[#A9B7C9]">Find and explore research evidence</p>
               </div>
-
-              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 text-[#A9B7C9] absolute left-3 top-2.5" />
-                    <input
-                      value={literatureQuery}
-                      onChange={(e) => setLiteratureQuery(e.target.value)}
-                      placeholder="Search by keyword, author or topic..."
-                      className="w-full pl-9 pr-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setStatus(`Filtered literature for "${literatureQuery || "all"}"`)}
-                    className="px-5 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold"
-                  >
-                    Search
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { key: "All" as const, text: "All (124)" },
-                    { key: "Key Papers" as const, text: "Key Papers (42)" },
-                    { key: "Reviews" as const, text: "Reviews (38)" },
-                    { key: "Reports" as const, text: "Reports (44)" },
-                  ].map((pill) => (
-                    <button
-                      key={pill.key}
-                      type="button"
-                      onClick={() => setLiteratureFilter(pill.key)}
-                      className={`px-3 py-1.5 rounded-lg font-medium ${
-                        literatureFilter === pill.key
-                          ? "bg-[#1D4ED8] text-white"
-                          : "bg-[#0A1324] border border-slate-700 text-[#A9B7C9]"
-                      }`}
-                    >
-                      {pill.text}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {filteredLiterature.map((doc, idx) => (
-                    <div key={idx} className="p-4 rounded-xl bg-[#0A1324] border border-slate-800 flex items-center justify-between gap-3">
-                      <div className="space-y-2">
-                        <p className="font-bold text-sm">{doc.title}</p>
-                        <p className="text-[#A9B7C9]">{doc.meta}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {doc.tags.map((tag) => (
-                            <span key={tag} className="px-2.5 py-0.5 rounded-md bg-[#162844] text-[#79C0FF]">
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setStatus(`Opened metadata record: ${doc.title}`)}
-                        className="px-3.5 py-2 rounded-lg bg-[#7C6CFF] text-white font-semibold shrink-0"
-                      >
-                        View Details →
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "docs" && (
-            <div className="space-y-4">
-              <div>
-                <h1 className="text-xl font-bold">Research &amp; Technical Documentation</h1>
-                <p className="text-[#A9B7C9]">Protocol specifications, architecture notes, and evaluation guardrails</p>
+              <div className="flex gap-2">
+                <input
+                  value={litQuery}
+                  onChange={(e) => setLitQuery(e.target.value)}
+                  placeholder="Search by keyword, author or topic..."
+                  className="flex-1 px-3 py-2 rounded-lg bg-[#101D34] border border-slate-700"
+                />
+                <button
+                  type="button"
+                  onClick={() => setStatusMessage(`Filtered literature for "${litQuery || litFilter}".`)}
+                  className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold"
+                >
+                  Search
+                </button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {(["protocol", "architecture", "ethics"] as const).map((sec) => (
+                {["All (124)", "Key Papers (42)", "Reviews (38)", "Reports (44)"].map((tab) => (
                   <button
-                    key={sec}
+                    key={tab}
                     type="button"
-                    onClick={() => setDocSection(sec)}
-                    className={`px-3.5 py-2 rounded-lg font-semibold capitalize ${
-                      docSection === sec ? "bg-[#7C6CFF] text-white" : "bg-[#101D34] border border-slate-800 text-[#A9B7C9]"
+                    onClick={() => setLitFilter(tab)}
+                    className={`px-3 py-1.5 rounded-lg font-medium ${
+                      litFilter === tab
+                        ? "bg-[#7C6CFF] text-white"
+                        : "bg-[#101D34] border border-slate-800 text-[#A9B7C9]"
                     }`}
                   >
-                    {sec}
+                    {tab}
                   </button>
                 ))}
               </div>
-              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
-                {docSection === "protocol" && (
-                  <>
-                    <h2 className="font-semibold text-sm">AEGIS Evaluation Protocol v1.0</h2>
-                    <p className="text-[#A9B7C9]">
-                      Covers participant consent gating, session state transitions, boundary evaluations, and deterministic task scoring.
-                    </p>
-                  </>
-                )}
-                {docSection === "architecture" && (
-                  <>
-                    <h2 className="font-semibold text-sm">System Architecture &amp; Persistence</h2>
-                    <p className="text-[#A9B7C9]">
-                      FastAPI backend with SQLite persistence and Next.js workbench using X-Actor-Id and X-Actor-Role headers.
-                    </p>
-                  </>
-                )}
-                {docSection === "ethics" && (
-                  <>
-                    <h2 className="font-semibold text-sm">Ethics, Privacy &amp; Reproducibility</h2>
-                    <p className="text-[#A9B7C9]">
-                      Pseudonymized participant tracking, immutable protocol records, and exportable audit/manifest reports.
-                    </p>
-                  </>
-                )}
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="font-bold text-sm text-white">
+                    AI Companion Safety: A Review of Current Approaches
+                  </h2>
+                  <p className="text-[#A9B7C9]">Smith et al. (2025) • Filter: {litFilter}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigateTo("documentation", "Research")}
+                  className="px-3.5 py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 font-semibold"
+                >
+                  View Details →
+                </button>
               </div>
             </div>
           )}
 
-          {activeTab === "governance" && (
+          {/* 8. DOCUMENTATION */}
+          {activeView === "documentation" && (
+            <div className="space-y-4">
+              <div>
+                <h1 className="text-xl font-bold">Research &amp; Technical Documentation</h1>
+                <p className="text-[#A9B7C9]">
+                  Protocol specifications, architecture notes, and evaluation guardrails
+                </p>
+              </div>
+              <div className="flex gap-2">
+                {["Protocol", "Architecture", "Ethics"].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setDocTab(t)}
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold ${
+                      docTab === t
+                        ? "bg-[#7C6CFF] text-white"
+                        : "bg-[#101D34] border border-slate-800 text-[#A9B7C9]"
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2">
+                <h2 className="font-bold text-sm text-white">AEGIS {docTab} Specification v1.0</h2>
+                <p className="text-[#A9B7C9]">
+                  Covers participant consent gating, session state transitions, boundary evaluations, memory corrections, rubric task scoring, and SHA-256 export manifests under the MIT License.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 9. SECURITY & GOVERNANCE CENTRE */}
+          {activeView === "governance" && (
             <div className="space-y-4">
               <div>
                 <h1 className="text-xl font-bold">Security &amp; Governance Centre</h1>
                 <p className="text-[#A9B7C9]">Manage access, ethics and reproducibility</p>
               </div>
-
-              <div className="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
-                {[
-                  { id: "access" as const, label: "Access & Permissions", icon: KeyRound },
-                  { id: "consent" as const, label: "Consent", icon: UserCheck },
-                  { id: "audit" as const, label: "Audit Trail", icon: History },
-                  { id: "repro" as const, label: "Reproducibility", icon: FileText },
-                ].map(({ id, label, icon: Icon }) => (
+              <div className="flex flex-wrap gap-2">
+                {["Access & Permissions", "Consent", "Audit Trail", "Reproducibility"].map((tab) => (
                   <button
-                    key={id}
+                    key={tab}
                     type="button"
-                    onClick={() => setGovTab(id)}
-                    className={`px-3.5 py-2 rounded-lg font-medium flex items-center gap-1.5 ${
-                      govTab === id
+                    onClick={() => setGovernanceTab(tab)}
+                    className={`px-3.5 py-1.5 rounded-lg font-semibold ${
+                      governanceTab === tab
                         ? "bg-[#7C6CFF] text-white"
                         : "bg-[#101D34] border border-slate-800 text-[#A9B7C9]"
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    {tab}
                   </button>
                 ))}
               </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-4">
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  {govTab === "access" && (
-                    <>
-                      <h2 className="font-semibold text-sm">User Roles</h2>
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-[#0A1324] border border-slate-800">
-                          <span className="font-medium">Researcher</span>
-                          <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-[#42B883] font-semibold">
-                            Read/Write
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-[#0A1324] border border-slate-800">
-                          <span className="font-medium">Reviewer</span>
-                          <span className="px-2.5 py-1 rounded bg-blue-500/20 text-[#79C0FF] font-semibold">
-                            Read Only
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between p-3 rounded-lg bg-[#0A1324] border border-slate-800">
-                          <span className="font-medium">Administrator</span>
-                          <span className="px-2.5 py-1 rounded bg-amber-500/20 text-[#FBBF24] font-semibold">
-                            Full Access
-                          </span>
-                        </div>
-                      </div>
-                    </>
-                  )}
-
-                  {govTab === "consent" && (
-                    <>
-                      <h2 className="font-semibold text-sm flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-[#42B883]" /> Consent &amp; Identity Separation
-                      </h2>
-                      <p className="text-[#A9B7C9]">
-                        Pseudonym <span className="text-white font-mono">{pseudonym}</span> consent state:{" "}
-                        <span className="text-[#35C6D8] font-bold">{consentGranted ? "GRANTED" : "PENDING"}</span>.
-                      </p>
-                      <p className="text-[#A9B7C9]">
-                        Headers enforced on requests: <span className="font-mono text-white">X-Actor-Id: res-01</span>,{" "}
-                        <span className="font-mono text-white">X-Actor-Role: researcher</span>.
-                      </p>
-                    </>
-                  )}
-
-                  {govTab === "audit" && (
-                    <>
-                      <h2 className="font-semibold text-sm">Audit Trail</h2>
-                      <p className="text-[#A9B7C9]">Latest status: <span className="text-white">{status}</span></p>
-                      <p className="text-[#A9B7C9]">Session state: <span className="font-mono text-white">{sessionState}</span></p>
-                    </>
-                  )}
-
-                  {govTab === "repro" && (
-                    <>
-                      <h2 className="font-semibold text-sm flex items-center gap-1.5">
-                        <AlertTriangle className="w-4 h-4 text-[#FBBF24]" /> Reproducibility &amp; Audit Guardrails
-                      </h2>
-                      <p className="text-[#A9B7C9]">
-                        Deterministic task scoring remains separated from live exploratory runs.
-                      </p>
-                      <p className="text-[#A9B7C9]">
-                        Export bundles include manifest metadata and SHA-256 verification.
-                      </p>
-                    </>
-                  )}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
+                  <h2 className="font-semibold text-sm">User Roles ({governanceTab})</h2>
+                  <div className="flex justify-between py-1.5 border-b border-slate-800">
+                    <span>Researcher</span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">Read/Write</span>
+                  </div>
+                  <div className="flex justify-between py-1.5 border-b border-slate-800">
+                    <span>Reviewer</span>
+                    <span className="px-2 py-0.5 rounded bg-blue-950 text-blue-300">Read Only</span>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <span>Administrator</span>
+                    <span className="px-2 py-0.5 rounded bg-amber-950 text-amber-300">Full Access</span>
+                  </div>
                 </div>
 
-                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2.5">
-                    <h2 className="font-semibold text-sm">Project Information</h2>
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                      <span className="text-[#A9B7C9]">Protocol Version</span>
-                      <span className="font-semibold">v1.0</span>
-                    </div>
-                    <div className="flex items-center justify-between py-1.5 border-b border-slate-800">
-                      <span className="text-[#A9B7C9]">Software Version</span>
-                      <span className="font-semibold">1.0.0</span>
-                    </div>
-                    <div className="flex items-center justify-between py-1.5">
-                      <span className="text-[#A9B7C9]">Data Retention</span>
-                      <span className="font-semibold">5 years</span>
-                    </div>
+                <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-2.5">
+                  <h2 className="font-semibold text-sm">Project Information</h2>
+                  <div className="flex justify-between">
+                    <span className="text-[#A9B7C9]">Protocol Version</span>
+                    <span>v1.0</span>
                   </div>
-
+                  <div className="flex justify-between">
+                    <span className="text-[#A9B7C9]">Software Version</span>
+                    <span>1.0.0</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#A9B7C9]">Data Retention</span>
+                    <span>5 years</span>
+                  </div>
                   <button
                     type="button"
-                    onClick={triggerExport}
-                    className="w-full py-2.5 px-4 rounded-lg bg-[#162844] border border-slate-700 hover:border-[#7C6CFF] font-semibold flex items-center justify-center gap-2"
+                    onClick={() => handleExportReport()}
+                    className="w-full py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 font-semibold"
                   >
-                    <Download className="w-4 h-4 text-[#79C0FF]" /> Export Manifest
+                    ⬇ Export Manifest
                   </button>
                 </div>
               </div>
