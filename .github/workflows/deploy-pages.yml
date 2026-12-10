@@ -39,6 +39,7 @@ jobs:
           npm run build
 
       - name: Upload Pages artifact
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/out
