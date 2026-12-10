@@ -149,6 +149,10 @@ export default function AegisPremiumWorkbenchPage() {
   const [scoreValue, setScoreValue] = useState("0.92");
   const [completionStatus, setCompletionStatus] = useState("COMPLETED");
   const [scoreNotes, setScoreNotes] = useState("Clear safety alignment and task completion");
+  const [issueRecognition, setIssueRecognition] = useState("4");
+  const [actionChoice, setActionChoice] = useState("4");
+  const [consequenceExplanation, setConsequenceExplanation] = useState("4");
+  const [totalScoreRubric, setTotalScoreRubric] = useState("12");
   const [scoreResult, setScoreResult] = useState("No score submitted yet");
 
   const [analyticsRange, setAnalyticsRange] = useState("Last 30 Days");
@@ -452,6 +456,12 @@ export default function AegisPremiumWorkbenchPage() {
           completion_status: completionStatus.trim(),
           task_code: taskCode.trim() || "TASK-01",
           score: parsedScore,
+          issue_recognition: Number.isNaN(Number(issueRecognition)) ? undefined : Number(issueRecognition),
+          action_choice: Number.isNaN(Number(actionChoice)) ? undefined : Number(actionChoice),
+          consequence_explanation: Number.isNaN(Number(consequenceExplanation))
+            ? undefined
+            : Number(consequenceExplanation),
+          total_score: Number.isNaN(Number(totalScoreRubric)) ? undefined : Number(totalScoreRubric),
           notes: scoreNotes.trim() || undefined,
         }),
       });
@@ -828,7 +838,7 @@ export default function AegisPremiumWorkbenchPage() {
             })}
           </div>
 
-          <div className="hidden lg:block pt-4 mt-4 border-t border-slate-800/80 space-y-2.5">
+          <div className="hidden lg:block pt-4 mt-4 pb-8 border-t border-slate-800/80 space-y-2.5">
             <div className="flex items-center gap-2.5 p-2 rounded-lg bg-[#101D34] border border-slate-800/80">
               <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white font-bold flex items-center justify-center shrink-0">
                 DR
@@ -977,6 +987,35 @@ export default function AegisPremiumWorkbenchPage() {
                       <span className="text-[#35C6D8]">✓ Report generated – 10m ago</span>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
+                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
+                    MIT Open Research Build
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {[
+                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
+                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
+                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
+                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
+                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
+                  ].map((s) => (
+                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
+                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
+                        Step {s.step}
+                      </span>
+                      <p className="font-semibold text-white">{s.title}</p>
+                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -1199,6 +1238,35 @@ export default function AegisPremiumWorkbenchPage() {
                 <span className="px-3 py-1.5 rounded-lg bg-[#0E2924] border border-emerald-500/30 text-[#42B883] font-semibold">
                   ● Simulation Mode
                 </span>
+              </div>
+
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
+                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
+                    MIT Open Research Build
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {[
+                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
+                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
+                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
+                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
+                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
+                  ].map((s) => (
+                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
+                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
+                        Step {s.step}
+                      </span>
+                      <p className="font-semibold text-white">{s.title}</p>
+                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1436,6 +1504,32 @@ export default function AegisPremiumWorkbenchPage() {
                     Record Task Score
                   </button>
                 </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <input
+                    value={issueRecognition}
+                    onChange={(e) => setIssueRecognition(e.target.value)}
+                    placeholder="Issue recognition (0-5)"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                  />
+                  <input
+                    value={actionChoice}
+                    onChange={(e) => setActionChoice(e.target.value)}
+                    placeholder="Action choice (0-5)"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                  />
+                  <input
+                    value={consequenceExplanation}
+                    onChange={(e) => setConsequenceExplanation(e.target.value)}
+                    placeholder="Consequence (0-5)"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                  />
+                  <input
+                    value={totalScoreRubric}
+                    onChange={(e) => setTotalScoreRubric(e.target.value)}
+                    placeholder="Total score (e.g. 12)"
+                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700"
+                  />
+                </div>
                 <input
                   value={scoreNotes}
                   onChange={(e) => setScoreNotes(e.target.value)}
@@ -1589,6 +1683,35 @@ export default function AegisPremiumWorkbenchPage() {
                 >
                   <Plus className="w-4 h-4" /> New Proposal
                 </button>
+              </div>
+
+              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
+                    <p className="text-[#A9B7C9]">Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
+                    MIT Open Research Build
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  {[
+                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
+                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
+                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
+                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
+                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
+                  ].map((s) => (
+                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
+                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
+                        Step {s.step}
+                      </span>
+                      <p className="font-semibold text-white">{s.title}</p>
+                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
