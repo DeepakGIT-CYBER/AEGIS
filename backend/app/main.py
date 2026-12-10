@@ -691,9 +691,9 @@ def get_live_analytics_summary():
         denom = max(1, len(active_rows))
         if active_rows:
             comp = round(sum(float(_row_val(r, "comprehension", 0.0)) for r in active_rows) / denom, 1)
-            succ = round(sum(float(r["task_success"]) for r in active_rows) / denom, 1)
-            ctrl = round(sum(float(r["control_use"]) for r in active_rows) / denom, 1)
-            usab = round(sum(float(r["usability"]) for r in active_rows) / denom, 1)
+            succ = round(sum(float(_row_val(r, "task_success", 0.0)) for r in active_rows) / denom, 1)
+            ctrl = round(sum(float(_row_val(r, "control_use", 0.0)) for r in active_rows) / denom, 1)
+            usab = round(sum(float(_row_val(r, "usability", 0.0)) for r in active_rows) / denom, 1)
         else:
             comp, succ, ctrl, usab = 92.0, 87.0, 76.0, 90.0
 
