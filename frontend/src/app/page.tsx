@@ -27,9 +27,6 @@ const API_BASE =
   (typeof process !== "undefined" && process.env && process.env.NEXT_PUBLIC_API_BASE_URL) ||
   "http://127.0.0.1:8000";
 
-const VALID_DEMO_EMAIL = "researcher@aegis.research";
-const VALID_DEMO_PASSWORD = "ChangeMe@2026";
-
 const INITIAL_PROPOSALS: ProposalItem[] = [
   {
     id: "prop-1",
@@ -57,138 +54,7 @@ const INITIAL_PROPOSALS: ProposalItem[] = [
   },
 ];
 
-function AegisProfileHeroArtwork() {
-  return (
-    <div className="relative rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-[#0B1933] via-[#0E1E3E] to-[#081022] p-4 overflow-hidden">
-      <svg viewBox="0 0 460 190" className="w-full h-44" aria-label="AEGIS neural profile and shield visual">
-        <defs>
-          <linearGradient id="aegisGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#818CF8" stopOpacity="0.7" />
-          </linearGradient>
-        </defs>
-        <circle cx="88" cy="92" r="56" fill="none" stroke="#1E3A66" strokeDasharray="4 4" />
-        <path
-          d="M84 42 C60 42, 46 60, 48 84 C49 95, 42 103, 44 110 C46 115, 53 116, 54 123 C55 133, 64 140, 76 140 L94 140"
-          fill="none"
-          stroke="url(#aegisGlow)"
-          strokeWidth="2.5"
-        />
-        <circle cx="72" cy="80" r="3" fill="#38BDF8" />
-        <circle cx="88" cy="68" r="2.5" fill="#818CF8" />
-        <circle cx="82" cy="104" r="2.5" fill="#38BDF8" />
-        <line x1="72" y1="80" x2="88" y2="68" stroke="#38BDF8" strokeOpacity="0.6" />
-        <line x1="72" y1="80" x2="82" y2="104" stroke="#818CF8" strokeOpacity="0.6" />
-
-        <path
-          d="M230 34 L274 52 L274 102 C274 132 254 152 230 162 C206 152 186 132 186 102 L186 52 Z"
-          fill="#112447"
-          stroke="#38BDF8"
-          strokeWidth="2.2"
-        />
-        <circle cx="230" cy="82" r="11" fill="none" stroke="#A5F3FC" strokeWidth="2" />
-        <path d="M210 116 C214 102, 246 102, 250 116" fill="none" stroke="#A5F3FC" strokeWidth="2" />
-
-        <text x="302" y="76" fill="#F8FAFC" fontSize="26" fontWeight="700" letterSpacing="2">
-          AEGIS
-        </text>
-        <text x="302" y="100" fill="#CBD5E1" fontSize="12">
-          Citizen-Centred AI Research &amp;
-        </text>
-        <text x="302" y="116" fill="#CBD5E1" fontSize="12">
-          Evaluation Platform
-        </text>
-        <text x="302" y="144" fill="#67E8F9" fontSize="11" fontWeight="600">
-          Research • Evaluate • Empower
-        </text>
-      </svg>
-    </div>
-  );
-}
-
-function RingMetricCard({
-  label,
-  value,
-  delta,
-  pct,
-  strokeColor,
-}: {
-  label: string;
-  value: string;
-  delta: string;
-  pct: number;
-  strokeColor: string;
-}) {
-  const radius = 20;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.min(100, Math.max(0, pct)) / 100) * circumference;
-
-  return (
-    <div className="bg-[#101D34] border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-3">
-      <div className="space-y-1">
-        <p className="text-[#A9B7C9]">{label}</p>
-        <p className="text-2xl font-bold text-white">{value}</p>
-        <p className="text-emerald-400 text-[11px]">{delta}</p>
-      </div>
-      <svg width="52" height="52" viewBox="0 0 52 52" className="shrink-0 -rotate-90">
-        <circle cx="26" cy="26" r={radius} fill="none" stroke="#1E2F4D" strokeWidth="5" />
-        <circle
-          cx="26"
-          cy="26"
-          r={radius}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth="5"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-        />
-      </svg>
-    </div>
-  );
-}
-
-function TrendLineChart({ rangeLabel }: { rangeLabel: string }) {
-  return (
-    <div className="bg-[#0A1324] border border-slate-800/90 rounded-xl p-3.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="text-[#A9B7C9]">Performance Trend ({rangeLabel})</span>
-        <div className="flex items-center gap-4">
-          <span className="text-cyan-400">● Comprehension</span>
-          <span className="text-[#A78BFA]">● Task Success</span>
-        </div>
-      </div>
-      <svg viewBox="0 0 420 110" className="w-full h-28 overflow-visible">
-        <line x1="30" y1="15" x2="405" y2="15" stroke="#1B2A46" strokeDasharray="3 3" />
-        <line x1="30" y1="45" x2="405" y2="45" stroke="#1B2A46" strokeDasharray="3 3" />
-        <line x1="30" y1="75" x2="405" y2="75" stroke="#1B2A46" strokeDasharray="3 3" />
-        <text x="4" y="18" fill="#8FA1B8" fontSize="9">100%</text>
-        <text x="8" y="48" fill="#8FA1B8" fontSize="9">75%</text>
-        <text x="8" y="78" fill="#8FA1B8" fontSize="9">50%</text>
-        <polyline
-          fill="none"
-          stroke="#38BDF8"
-          strokeWidth="2.5"
-          points="42,56 132,48 222,43 312,35 398,24"
-        />
-        <polyline
-          fill="none"
-          stroke="#A78BFA"
-          strokeWidth="2.5"
-          points="42,72 132,64 222,58 312,48 398,32"
-        />
-        <text x="34" y="98" fill="#8FA1B8" fontSize="9">3 Dec</text>
-        <text x="122" y="98" fill="#8FA1B8" fontSize="9">5 Dec</text>
-        <text x="212" y="98" fill="#8FA1B8" fontSize="9">7 Dec</text>
-        <text x="302" y="98" fill="#8FA1B8" fontSize="9">9 Dec</text>
-        <text x="384" y="98" fill="#8FA1B8" fontSize="9">10 Dec</text>
-      </svg>
-    </div>
-  );
-}
-
 export default function AegisWorkbenchPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<ViewId>("signin");
   const [activeTopNav, setActiveTopNav] = useState<string>("Command Centre");
   const [governanceTab, setGovernanceTab] = useState<string>("Access & Permissions");
@@ -197,14 +63,15 @@ export default function AegisWorkbenchPage() {
   const [litQuery, setLitQuery] = useState<string>("");
   const [analyticsRange, setAnalyticsRange] = useState<string>("Last 30 Days");
 
-  const [signInEmail, setSignInEmail] = useState<string>(VALID_DEMO_EMAIL);
-  const [signInPassword, setSignInPassword] = useState<string>(VALID_DEMO_PASSWORD);
+  // Sign-in state
+  const [signInEmail, setSignInEmail] = useState<string>("researcher@aegis.research");
+  const [signInPassword, setSignInPassword] = useState<string>("password123");
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberMe, setRememberMe] = useState<boolean>(true);
-  const [signInError, setSignInError] = useState<string>("");
   const [actorId, setActorId] = useState<string>("res-01");
   const [actorRole, setActorRole] = useState<string>("researcher");
 
+  // Live SQLite study state
   const [studyName, setStudyName] = useState<string>("CCAI Safer Digital Futures Study");
   const [pseudonymCode, setPseudonymCode] = useState<string>("PS-101");
   const [projectId, setProjectId] = useState<string>("");
@@ -216,11 +83,13 @@ export default function AegisWorkbenchPage() {
     "Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite."
   );
 
+  // Transition & boundary evaluation state
   const [transitionAction, setTransitionAction] = useState<string>("consent");
   const [transitionNote, setTransitionNote] = useState<string>("Record participant consent on session");
   const [boundaryText, setBoundaryText] = useState<string>("Routine check-in within scope");
   const [boundaryResult, setBoundaryResult] = useState<string>("Boundary result: Not evaluated yet");
 
+  // Memory & Control state
   const [simulatedMemory, setSimulatedMemory] = useState<string>(
     "User enjoys hiking, prefers nature and lives in Bristol."
   );
@@ -232,6 +101,7 @@ export default function AegisWorkbenchPage() {
     "10 Dec 10:26 — Correction applied",
   ]);
 
+  // Experiment Studio & Rubric Task Scoring (le=2 per dimension)
   const [protocolVersionLabel, setProtocolVersionLabel] = useState<string>("v1.0 - Integrated Controls");
   const [condConventional, setCondConventional] = useState<boolean>(true);
   const [condIntegrated, setCondIntegrated] = useState<boolean>(true);
@@ -244,6 +114,7 @@ export default function AegisWorkbenchPage() {
   const [scoreNotes, setScoreNotes] = useState<string>("Clear safety alignment and task completion");
   const [scoreOutcome, setScoreOutcome] = useState<string>("No task score submitted yet.");
 
+  // Companion Lab & Ollama bridge state
   const [companionInput, setCompanionInput] = useState<string>("");
   const [companionTurns, setCompanionTurns] = useState<Array<{ role: "COMPANION" | "USER"; text: string }>>([
     { role: "COMPANION", text: "Hello! I'm your AI companion. How are you doing today?" },
@@ -252,20 +123,20 @@ export default function AegisWorkbenchPage() {
   ]);
   const [sessionStep, setSessionStep] = useState<number>(1);
   const [ollamaUrl, setOllamaUrl] = useState<string>("http://127.0.0.1:11434");
-  const [ollamaModel, setOllamaModel] = useState<string>("llama3.2:1b");
+  const [ollamaModel, setOllamaModel] = useState<string>("llama3.2");
   const [ollamaPrompt, setOllamaPrompt] = useState<string>(
-    "How does AEGIS handle consent, memory correction, and boundary safety?"
+    "Summarize safe boundary check for an AI companion."
   );
   const [ollamaReply, setOllamaReply] = useState<string>(
-    "Ready to query RAG + Ollama endpoint (/api/v1/ai/rag-chat)."
+    "Ready to connect to local/remote Ollama endpoint."
   );
-  const [ragDocTitle, setRagDocTitle] = useState<string>("");
-  const [ragDocText, setRagDocText] = useState<string>("");
 
+  // Analytics & Export state
   const [analyticsSummaryText, setAnalyticsSummaryText] = useState<string>("No analytics loaded yet");
   const [exportFormat, setExportFormat] = useState<string>("json");
   const [exportSummaryText, setExportSummaryText] = useState<string>("No export triggered yet");
 
+  // Citizen Co-Design state
   const [proposals, setProposals] = useState<ProposalItem[]>(INITIAL_PROPOSALS);
   const [selectedProposalId, setSelectedProposalId] = useState<string>("prop-1");
   const [newProposalTitle, setNewProposalTitle] = useState<string>("");
@@ -278,37 +149,16 @@ export default function AegisWorkbenchPage() {
   };
 
   const navigateTo = (view: ViewId, topLabel?: string) => {
-    if (!isAuthenticated && view !== "signin" && view !== "documentation") {
-      setSignInError("Please sign in first to access the research workbench.");
-      setActiveView("signin");
-      return;
-    }
     setActiveView(view);
     if (topLabel) {
       setActiveTopNav(topLabel);
     }
   };
 
-  const handleSignInSubmit = () => {
-    const cleanEmail = signInEmail.trim().toLowerCase();
-    const cleanPass = signInPassword.trim();
-    if (cleanEmail !== VALID_DEMO_EMAIL || cleanPass !== VALID_DEMO_PASSWORD) {
-      setSignInError(
-        `Invalid credentials. Use ${VALID_DEMO_EMAIL} and ${VALID_DEMO_PASSWORD}.`
-      );
-      return;
-    }
-    setSignInError("");
-    setIsAuthenticated(true);
+  const handleEnterDashboard = () => {
     setActiveView("dashboard");
     setActiveTopNav("Command Centre");
-    setStatusMessage(`Signed in as ${signInEmail.trim()} (${actorId} • ${actorRole}).`);
-  };
-
-  const handleSignOut = () => {
-    setIsAuthenticated(false);
-    setSignInError("");
-    setActiveView("signin");
+    setStatusMessage(`Signed in as ${signInEmail || "researcher@aegis.research"} (${actorId}).`);
   };
 
   const handleBootstrapLiveStudy = async () => {
@@ -330,6 +180,7 @@ export default function AegisWorkbenchPage() {
       const createdProjId = String(proj.id || "");
       setProjectId(createdProjId);
 
+      let resolvedProtoId = "";
       try {
         const protoRes = await fetch(`${API_BASE}/api/v1/protocols`, {
           method: "POST",
@@ -342,7 +193,8 @@ export default function AegisWorkbenchPage() {
         });
         if (protoRes.ok) {
           const proto = await protoRes.json();
-          setProtocolId(String(proto.id || ""));
+          resolvedProtoId = String(proto.id || "");
+          setProtocolId(resolvedProtoId);
         }
       } catch {
         // Fallback if protocol already exists
@@ -596,44 +448,26 @@ export default function AegisWorkbenchPage() {
     setCompanionInput("");
   };
 
-  const handleIndexRagDoc = async () => {
-    if (!ragDocText.trim()) return;
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/ai/index`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: ragDocTitle.trim() || "Research Context",
-          text: ragDocText.trim(),
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setOllamaReply(`Indexed "${data?.indexed?.title}" into RAG store (total docs: ${data?.total_documents}).`);
-        setRagDocTitle("");
-        setRagDocText("");
-      }
-    } catch {
-      setOllamaReply("Failed to index document into RAG endpoint.");
-    }
-  };
-
   const handleRunOllamaProbe = async () => {
-    setOllamaReply("Running RAG retrieval + Ollama inference...");
+    setOllamaReply("Querying Ollama endpoint...");
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ai/rag-chat`, {
+      const res = await fetch(`${ollamaUrl.replace(/\/+$/, "")}/api/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          query: ollamaPrompt.trim() || "Summarize safe boundary check for an AI companion.",
-          model: ollamaModel.trim() || "llama3.2:1b",
-          ollama_url: ollamaUrl.trim() || "http://127.0.0.1:11434",
+          model: ollamaModel.trim() || "llama3.2",
+          prompt: ollamaPrompt.trim() || "Hello",
+          stream: false,
         }),
       });
+      if (!res.ok) {
+        setOllamaReply(`Ollama returned HTTP ${res.status}. Ensure Ollama is running and CORS allows this origin.`);
+        return;
+      }
       const data = await res.json();
-      setOllamaReply(`[${data?.provider || "ai"} • ${data?.model || ollamaModel}] ${String(data?.answer ?? "")}`);
+      setOllamaReply(String(data?.response ?? "Response received from Ollama."));
     } catch {
-      setOllamaReply("Could not reach /api/v1/ai/rag-chat on FastAPI backend.");
+      setOllamaReply("Could not reach Ollama (check if Ollama service is running on port 11434).");
     }
   };
 
@@ -658,7 +492,7 @@ export default function AegisWorkbenchPage() {
   const selectedProposal =
     proposals.find((p) => p.id === selectedProposalId) || proposals[0];
 
-  if (!isAuthenticated || activeView === "signin") {
+  if (activeView === "signin") {
     return (
       <div className="min-h-screen bg-[#070E1A] text-white flex flex-col justify-between p-6 md:p-10">
         <header className="flex items-center justify-between max-w-6xl w-full mx-auto">
@@ -668,18 +502,33 @@ export default function AegisWorkbenchPage() {
             </div>
             <span className="font-bold tracking-wide text-lg">AEGIS</span>
           </div>
-          <span className="text-xs text-[#A9B7C9]">
-            Demo Login: <strong className="text-white">{VALID_DEMO_EMAIL}</strong> /{" "}
-            <strong className="text-white">{VALID_DEMO_PASSWORD}</strong>
-          </span>
+          <button
+            type="button"
+            onClick={() => handleEnterDashboard()}
+            className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-sm font-semibold transition"
+          >
+            Enter Research Workbench →
+          </button>
         </header>
 
         <main className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-8">
-          <section className="lg:col-span-7 space-y-4">
-            <AegisProfileHeroArtwork />
-            <p className="text-[#A9B7C9] text-sm md:text-base max-w-xl">
-              Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions with RAG, local LLM/Ollama, and SQLite auditability.
+          <section className="lg:col-span-7 space-y-5">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-[#101D34] border border-slate-800">
+              <span className="text-cyan-400 font-bold">🛡 AEGIS</span>
+            </div>
+            <h1 className="text-4xl md:text-5xl font-bold leading-tight">
+              Citizen-Centred AI Research &amp; Evaluation Platform
+            </h1>
+            <p className="text-[#A9B7C9] text-base md:text-lg max-w-xl">
+              Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions.
             </p>
+            <div className="flex items-center gap-3 text-sm font-medium text-cyan-300">
+              <span>Research</span>
+              <span>•</span>
+              <span>Evaluate</span>
+              <span>•</span>
+              <span>Empower</span>
+            </div>
           </section>
 
           <section className="lg:col-span-5 bg-[#101D34] border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl space-y-4">
@@ -687,12 +536,6 @@ export default function AegisWorkbenchPage() {
               <h2 className="text-2xl font-bold">Welcome to AEGIS</h2>
               <p className="text-xs text-[#A9B7C9] mt-1">Sign in to access the research platform</p>
             </div>
-
-            {signInError && (
-              <p className="text-xs text-rose-300 bg-rose-950/70 border border-rose-700/70 rounded-lg px-3 py-2">
-                {signInError}
-              </p>
-            )}
 
             <div className="space-y-1">
               <label className="text-xs text-[#A9B7C9]">Email address</label>
@@ -711,7 +554,7 @@ export default function AegisWorkbenchPage() {
                   type={showPassword ? "text" : "password"}
                   value={signInPassword}
                   onChange={(e) => setSignInPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0A1324] border border-slate-700 text-sm text-white pr-14 focus:outline-none focus:border-[#7C6CFF]"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-[#0A1324] border border-slate-700 text-sm text-white pr-10 focus:outline-none focus:border-[#7C6CFF]"
                 />
                 <button
                   type="button"
@@ -758,11 +601,7 @@ export default function AegisWorkbenchPage() {
               </label>
               <button
                 type="button"
-                onClick={() =>
-                  setSignInError(
-                    `Demo credentials: ${VALID_DEMO_EMAIL} / ${VALID_DEMO_PASSWORD}`
-                  )
-                }
+                onClick={() => setStatusMessage("Researcher session token uses local actor headers.")}
                 className="text-[#8E7CFF] hover:underline"
               >
                 Forgot password?
@@ -771,7 +610,7 @@ export default function AegisWorkbenchPage() {
 
             <button
               type="button"
-              onClick={() => handleSignInSubmit()}
+              onClick={() => handleEnterDashboard()}
               className="w-full py-2.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white font-semibold text-sm transition"
             >
               → Sign In
@@ -781,11 +620,7 @@ export default function AegisWorkbenchPage() {
               New to AEGIS?{" "}
               <button
                 type="button"
-                onClick={() => {
-                  setSignInError(
-                    `Use ${VALID_DEMO_EMAIL} and ${VALID_DEMO_PASSWORD} to open the research workbench.`
-                  );
-                }}
+                onClick={() => navigateTo("documentation", "Research")}
                 className="text-[#8E7CFF] hover:underline"
               >
                 Learn more
@@ -794,7 +629,7 @@ export default function AegisWorkbenchPage() {
           </section>
         </main>
 
-        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between text-xs text-[#A9B7C9] pb-12">
+        <footer className="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between text-xs text-[#A9B7C9] pb-8">
           <span>AEGIS v3.0 | Research Prototype</span>
           <div className="flex items-center gap-3">
             <span>Privacy</span>
@@ -810,6 +645,7 @@ export default function AegisWorkbenchPage() {
 
   return (
     <div className="min-h-screen bg-[#070E1A] text-white flex flex-col">
+      {/* Top Bar */}
       <header className="bg-[#0B1426] border-b border-slate-800 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
           <button
@@ -859,10 +695,10 @@ export default function AegisWorkbenchPage() {
           </span>
           <button
             type="button"
-            onClick={() => handleSignOut()}
+            onClick={() => setActiveView("signin")}
             className="px-3 py-1.5 rounded-lg bg-[#13223B] hover:bg-[#1B2F52] border border-slate-700 text-white"
           >
-            Sign Out
+            Sign In Screen
           </button>
           <span className="w-8 h-8 rounded-full bg-[#243B6B] border border-slate-600 flex items-center justify-center font-semibold text-xs">
             DR
@@ -870,6 +706,7 @@ export default function AegisWorkbenchPage() {
         </div>
       </header>
 
+      {/* Status + Bootstrap Strip */}
       <div className="bg-[#091120] border-b border-slate-800/80 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2 text-emerald-300">
           <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />
@@ -884,6 +721,7 @@ export default function AegisWorkbenchPage() {
         </button>
       </div>
 
+      {/* Main Content Shell: Left Sidebar + Active View */}
       <div className="flex-1 flex flex-col lg:flex-row">
         <aside className="w-full lg:w-60 bg-[#0B1426] border-b lg:border-b-0 lg:border-r border-slate-800 p-3 flex flex-col justify-between">
           <div className="space-y-1 text-xs">
@@ -923,7 +761,7 @@ export default function AegisWorkbenchPage() {
               </span>
               <div>
                 <p className="font-semibold text-white">Deepak Reddy</p>
-                <p className="text-[#A9B7C9] text-[11px]">{signInEmail}</p>
+                <p className="text-[#A9B7C9] text-[11px]">Researcher • Live</p>
               </div>
             </div>
             <p className="text-emerald-400 text-[11px]">● All systems operational</p>
@@ -931,18 +769,19 @@ export default function AegisWorkbenchPage() {
         </aside>
 
         <main className="flex-1 p-4 lg:p-6 space-y-5 text-xs">
+          {/* 1. COMMAND CENTRE / DASHBOARD */}
           {activeView === "dashboard" && (
             <div className="space-y-5">
               <div className="bg-gradient-to-r from-[#1A2347] via-[#131D3B] to-[#101A33] border border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
-                    <h1 className="text-2xl font-bold text-white">Command Centre</h1>
+                    <h1 className="text-2xl font-bold text-white">Welcome to AEGIS</h1>
                     <span className="px-2.5 py-0.5 rounded-md bg-[#7C6CFF]/30 text-[#C4B5FD] text-xs font-medium">
                       Safer Digital Futures. Together.
                     </span>
                   </div>
                   <p className="text-[#A9B7C9]">
-                    Research overview and system status • Live SQLite controls
+                    Citizen-Centred AI Research &amp; Evaluation Platform • Research overview and live SQLite controls
                   </p>
                 </div>
                 <span className="px-3 py-1.5 rounded-lg bg-[#0B1426] border border-slate-700 text-[#A9B7C9]">
@@ -1016,8 +855,7 @@ export default function AegisWorkbenchPage() {
                 </div>
               </div>
 
-              <TrendLineChart rangeLabel={analyticsRange} />
-
+              {/* How AEGIS Works (1 -> 5) & Research Pipeline */}
               <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1049,6 +887,7 @@ export default function AegisWorkbenchPage() {
                 </div>
               </div>
 
+              {/* Live SQLite Study & Session Transition Controls */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between">
@@ -1122,6 +961,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 2. AI COMPANION LABORATORY */}
           {activeView === "companion" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1237,7 +1077,7 @@ export default function AegisWorkbenchPage() {
 
               <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-semibold text-sm">RAG Knowledge Index + Ollama LLM Bridge</h3>
+                  <h3 className="font-semibold text-sm">Local / Remote LLM Bridge (Ollama)</h3>
                   <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] text-xs font-semibold">
                     {ollamaModel}
                   </span>
@@ -1252,36 +1092,15 @@ export default function AegisWorkbenchPage() {
                   <input
                     value={ollamaModel}
                     onChange={(e) => setOllamaModel(e.target.value)}
-                    placeholder="Model (e.g. llama3.2:1b)"
+                    placeholder="Model (e.g. llama3.2)"
                     className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                   />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  <input
-                    value={ragDocTitle}
-                    onChange={(e) => setRagDocTitle(e.target.value)}
-                    placeholder="New RAG document title"
-                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
-                  />
-                  <input
-                    value={ragDocText}
-                    onChange={(e) => setRagDocText(e.target.value)}
-                    placeholder="New RAG context snippet to index..."
-                    className="px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleIndexRagDoc()}
-                    className="px-4 py-2 rounded-lg bg-[#162844] hover:bg-[#1F3860] border border-slate-700 text-xs font-semibold"
-                  >
-                    + Index into RAG
-                  </button>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     value={ollamaPrompt}
                     onChange={(e) => setOllamaPrompt(e.target.value)}
-                    placeholder="Query RAG + LLM"
+                    placeholder="Test prompt for LLM"
                     className="flex-1 px-3 py-2 rounded-lg bg-[#0A1324] border border-slate-700 text-xs"
                   />
                   <button
@@ -1289,16 +1108,17 @@ export default function AegisWorkbenchPage() {
                     onClick={() => handleRunOllamaProbe()}
                     className="px-4 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6B5CE7] text-white text-xs font-semibold"
                   >
-                    Run RAG + LLM Check
+                    Run LLM Check
                   </button>
                 </div>
-                <p className="text-xs text-[#A9B7C9] bg-[#0A1324] border border-slate-800 rounded-lg p-3 whitespace-pre-wrap">
+                <p className="text-xs text-[#A9B7C9] bg-[#0A1324] border border-slate-800 rounded-lg p-3">
                   {ollamaReply}
                 </p>
               </div>
             </div>
           )}
 
+          {/* 3. MEMORY & CONTROL LAB */}
           {activeView === "memory" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1365,6 +1185,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 4. EXPERIMENT STUDIO & RUBRIC SCORING */}
           {activeView === "experiment" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1490,6 +1311,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 5. RESEARCH ANALYTICS & EXPORTS */}
           {activeView === "analytics" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1508,15 +1330,24 @@ export default function AegisWorkbenchPage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <RingMetricCard label="Comprehension" value="92%" delta="↑ +6%" pct={92} strokeColor="#38BDF8" />
-                <RingMetricCard label="Task Success" value="87%" delta="↑ +5%" pct={87} strokeColor="#34D399" />
-                <RingMetricCard label="Control Use" value="76%" delta="↑ +4%" pct={76} strokeColor="#A78BFA" />
-                <RingMetricCard label="Usability" value="90%" delta="↑ +3%" pct={90} strokeColor="#22D3EE" />
+                {[
+                  { label: "Comprehension", value: "92%", delta: "↑ +6%" },
+                  { label: "Task Success", value: "87%", delta: "↑ +5%" },
+                  { label: "Control Use", value: "76%", delta: "↑ +4%" },
+                  { label: "Usability", value: "90%", delta: "↑ +3%" },
+                ].map((m) => (
+                  <div key={m.label} className="bg-[#101D34] border border-slate-800 rounded-xl p-4 space-y-1">
+                    <p className="text-[#A9B7C9]">{m.label}</p>
+                    <p className="text-2xl font-bold text-white">{m.value}</p>
+                    <p className="text-emerald-400 text-[11px]">{m.delta}</p>
+                  </div>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                 <div className="lg:col-span-8 bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
-                  <TrendLineChart rangeLabel={analyticsRange} />
+                  <h2 className="font-semibold text-sm">Performance Trend ({analyticsRange})</h2>
+                  <p className="text-[#A9B7C9]">Comprehension • Task Success (3 Dec – 10 Dec)</p>
                   <button
                     type="button"
                     onClick={() => handleLoadAnalytics()}
@@ -1553,6 +1384,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 6. CITIZEN CO-DESIGN STUDIO */}
           {activeView === "codesign" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1630,6 +1462,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 7. LITERATURE & EVIDENCE HUB */}
           {activeView === "literature" && (
             <div className="space-y-4">
               <div>
@@ -1685,6 +1518,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 8. DOCUMENTATION */}
           {activeView === "documentation" && (
             <div className="space-y-4">
               <div>
@@ -1718,6 +1552,7 @@ export default function AegisWorkbenchPage() {
             </div>
           )}
 
+          {/* 9. SECURITY & GOVERNANCE CENTRE */}
           {activeView === "governance" && (
             <div className="space-y-4">
               <div>
