@@ -34,9 +34,10 @@ jobs:
         env:
           NEXT_EXPORT_STATIC: "1"
         run: |
-          npm ci
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
           npx tsc --noEmit
           npm run build
+          test -f out/index.html
 
       - name: Upload Pages artifact
         id: upload
