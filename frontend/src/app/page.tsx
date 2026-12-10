@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 type ViewId =
   | "signin"
@@ -57,48 +57,103 @@ const INITIAL_PROPOSALS: ProposalItem[] = [
   },
 ];
 
-function AegisProfileHeroArtwork() {
+function AegisShowcaseLoginVisual() {
   return (
-    <div className="relative rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-[#0B1933] via-[#0E1E3E] to-[#081022] p-4 overflow-hidden">
-      <svg viewBox="0 0 460 190" className="w-full h-44" aria-label="AEGIS neural profile and shield visual">
+    <div className="relative rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-[#07142C] via-[#0B1F44] to-[#060E1F] p-5 overflow-hidden shadow-2xl">
+      <svg
+        viewBox="0 0 560 270"
+        className="w-full h-64"
+        aria-label="AEGIS neural face silhouette and community shield"
+      >
         <defs>
-          <linearGradient id="aegisGlow" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#818CF8" stopOpacity="0.7" />
+          <radialGradient id="bgAura" cx="25%" cy="45%" r="65%">
+            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.28" />
+            <stop offset="55%" stopColor="#6366F1" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#07142C" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="faceMesh" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#67E8F9" />
+            <stop offset="55%" stopColor="#60A5FA" />
+            <stop offset="100%" stopColor="#A78BFA" />
+          </linearGradient>
+          <linearGradient id="shieldFill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#0F172A" stopOpacity="0.95" />
           </linearGradient>
         </defs>
-        <circle cx="88" cy="92" r="56" fill="none" stroke="#1E3A66" strokeDasharray="4 4" />
+
+        <rect x="0" y="0" width="560" height="270" fill="url(#bgAura)" />
+
+        {/* Neural mesh lines & nodes on left profile */}
+        <g stroke="#60A5FA" strokeOpacity="0.32" strokeWidth="1">
+          <line x1="42" y1="54" x2="96" y2="72" />
+          <line x1="96" y1="72" x2="64" y2="118" />
+          <line x1="96" y1="72" x2="128" y2="104" />
+          <line x1="64" y1="118" x2="112" y2="152" />
+          <line x1="128" y1="104" x2="112" y2="152" />
+          <line x1="52" y1="176" x2="112" y2="152" />
+          <line x1="112" y1="152" x2="136" y2="196" />
+        </g>
+
+        {/* Glowing profile silhouette facing right */}
         <path
-          d="M84 42 C60 42, 46 60, 48 84 C49 95, 42 103, 44 110 C46 115, 53 116, 54 123 C55 133, 64 140, 76 140 L94 140"
+          d="M118 46 C86 46, 62 70, 62 104 C62 118, 66 128, 56 142 C53 146, 56 151, 63 152 L63 166 C63 173, 68 177, 75 177 L80 177 L80 198 C80 212, 62 222, 42 228 L142 228 C126 218, 118 206, 118 190 Z"
+          fill="#0C1D3D"
+          fillOpacity="0.65"
+          stroke="url(#faceMesh)"
+          strokeWidth="2.4"
+        />
+        <path
+          d="M108 98 C113 96, 118 97, 121 99"
           fill="none"
-          stroke="url(#aegisGlow)"
+          stroke="#A5F3FC"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+
+        {[
+          [42, 54],
+          [96, 72],
+          [64, 118],
+          [128, 104],
+          [112, 152],
+          [52, 176],
+          [136, 196],
+        ].map(([cx, cy], idx) => (
+          <circle
+            key={idx}
+            cx={cx}
+            cy={cy}
+            r={idx === 1 || idx === 4 ? "3.8" : "2.6"}
+            fill={idx % 2 === 0 ? "#67E8F9" : "#C4B5FD"}
+          />
+        ))}
+
+        {/* Shield emblem with three citizen figures */}
+        <path
+          d="M234 42 L288 64 L288 126 C288 164 264 190 234 204 C204 190 180 164 180 126 L180 64 Z"
+          fill="url(#shieldFill)"
+          stroke="#60A5FA"
           strokeWidth="2.5"
         />
-        <circle cx="72" cy="80" r="3" fill="#38BDF8" />
-        <circle cx="88" cy="68" r="2.5" fill="#818CF8" />
-        <circle cx="82" cy="104" r="2.5" fill="#38BDF8" />
-        <line x1="72" y1="80" x2="88" y2="68" stroke="#38BDF8" strokeOpacity="0.6" />
-        <line x1="72" y1="80" x2="82" y2="104" stroke="#818CF8" strokeOpacity="0.6" />
+        <circle cx="234" cy="102" r="11" fill="#E0F2FE" />
+        <path d="M214 136 C218 121, 250 121, 254 136 Z" fill="#E0F2FE" />
+        <circle cx="206" cy="108" r="8" fill="#93C5FD" />
+        <path d="M192 135 C195 124, 216 124, 219 135 Z" fill="#93C5FD" />
+        <circle cx="262" cy="108" r="8" fill="#93C5FD" />
+        <path d="M248 135 C251 124, 272 124, 275 135 Z" fill="#93C5FD" />
 
-        <path
-          d="M230 34 L274 52 L274 102 C274 132 254 152 230 162 C206 152 186 132 186 102 L186 52 Z"
-          fill="#112447"
-          stroke="#38BDF8"
-          strokeWidth="2.2"
-        />
-        <circle cx="230" cy="82" r="11" fill="none" stroke="#A5F3FC" strokeWidth="2" />
-        <path d="M210 116 C214 102, 246 102, 250 116" fill="none" stroke="#A5F3FC" strokeWidth="2" />
-
-        <text x="302" y="76" fill="#F8FAFC" fontSize="26" fontWeight="700" letterSpacing="2">
+        {/* Brand copy on right side of hero */}
+        <text x="316" y="96" fill="#FFFFFF" fontSize="34" fontWeight="800" letterSpacing="2">
           AEGIS
         </text>
-        <text x="302" y="100" fill="#CBD5E1" fontSize="12">
+        <text x="316" y="124" fill="#E2E8F0" fontSize="14" fontWeight="500">
           Citizen-Centred AI Research &amp;
         </text>
-        <text x="302" y="116" fill="#CBD5E1" fontSize="12">
+        <text x="316" y="144" fill="#E2E8F0" fontSize="14" fontWeight="500">
           Evaluation Platform
         </text>
-        <text x="302" y="144" fill="#67E8F9" fontSize="11" fontWeight="600">
+        <text x="316" y="176" fill="#67E8F9" fontSize="13" fontWeight="600">
           Research • Evaluate • Empower
         </text>
       </svg>
@@ -196,6 +251,7 @@ export default function AegisWorkbenchPage() {
   const [litFilter, setLitFilter] = useState<string>("All (124)");
   const [litQuery, setLitQuery] = useState<string>("");
   const [analyticsRange, setAnalyticsRange] = useState<string>("Last 30 Days");
+  const [backendOnline, setBackendOnline] = useState<boolean>(false);
 
   const [signInEmail, setSignInEmail] = useState<string>(VALID_DEMO_EMAIL);
   const [signInPassword, setSignInPassword] = useState<string>(VALID_DEMO_PASSWORD);
@@ -213,7 +269,7 @@ export default function AegisWorkbenchPage() {
   const [sessionState, setSessionState] = useState<string>("NONE");
   const [consentStatus, setConsentStatus] = useState<string>("PENDING");
   const [statusMessage, setStatusMessage] = useState<string>(
-    "Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite."
+    "Checking backend & SQLite connection..."
   );
 
   const [transitionAction, setTransitionAction] = useState<string>("consent");
@@ -270,6 +326,30 @@ export default function AegisWorkbenchPage() {
   const [selectedProposalId, setSelectedProposalId] = useState<string>("prop-1");
   const [newProposalTitle, setNewProposalTitle] = useState<string>("");
   const [newProposalRationale, setNewProposalRationale] = useState<string>("");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/health/ready`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const ok = data?.status === "ready";
+        setBackendOnline(ok);
+        setStatusMessage(
+          ok
+            ? "Connected to FastAPI & SQLite. Click Bootstrap Live Study (SQLite) to begin."
+            : "Backend returned non-ready status."
+        );
+      })
+      .catch(() => {
+        if (!active) return;
+        setBackendOnline(false);
+        setStatusMessage("Start FastAPI on 127.0.0.1:8000 to enable live SQLite & RAG persistence.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const actorHeaders: Record<string, string> = {
     "Content-Type": "application/json",
@@ -377,10 +457,12 @@ export default function AegisWorkbenchPage() {
       const sess = await sessRes.json();
       setSessionId(String(sess.id || ""));
       setSessionState(String(sess.state || "CREATED"));
+      setBackendOnline(true);
       setStatusMessage(
         `Live study ready: Project ${createdProjId.slice(0, 8)} • Session ${String(sess.id || "").slice(0, 8)} (${String(sess.state || "CREATED")})`
       );
     } catch {
+      setBackendOnline(false);
       setStatusMessage("Unable to reach backend at http://127.0.0.1:8000.");
     }
   };
@@ -660,13 +742,22 @@ export default function AegisWorkbenchPage() {
 
   if (!isAuthenticated || activeView === "signin") {
     return (
-      <div className="min-h-screen bg-[#070E1A] text-white flex flex-col justify-between p-6 md:p-10">
-        <header className="flex items-center justify-between max-w-6xl w-full mx-auto">
+      <div className="min-h-screen bg-[#060C18] text-white flex flex-col justify-between p-6 md:p-10">
+        <header className="flex flex-wrap items-center justify-between gap-2 max-w-6xl w-full mx-auto">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#162844] border border-cyan-500/30 flex items-center justify-center text-cyan-400 font-bold">
               A
             </div>
             <span className="font-bold tracking-wide text-lg">AEGIS</span>
+            <span
+              className={`text-[11px] px-2 py-0.5 rounded-full border ${
+                backendOnline
+                  ? "bg-emerald-950/70 border-emerald-700/60 text-emerald-300"
+                  : "bg-slate-900 border-slate-700 text-slate-300"
+              }`}
+            >
+              {backendOnline ? "API Online" : "Local Mode"}
+            </span>
           </div>
           <span className="text-xs text-[#A9B7C9]">
             Demo Login: <strong className="text-white">{VALID_DEMO_EMAIL}</strong> /{" "}
@@ -676,13 +767,13 @@ export default function AegisWorkbenchPage() {
 
         <main className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-8">
           <section className="lg:col-span-7 space-y-4">
-            <AegisProfileHeroArtwork />
-            <p className="text-[#A9B7C9] text-sm md:text-base max-w-xl">
+            <AegisShowcaseLoginVisual />
+            <p className="text-[#A9B7C9] text-sm md:text-base max-w-2xl">
               Researching how adults can understand, challenge, correct and manage problematic AI-companion interactions with RAG, local LLM/Ollama, and SQLite auditability.
             </p>
           </section>
 
-          <section className="lg:col-span-5 bg-[#101D34] border border-slate-800 rounded-2xl p-6 md:p-8 shadow-2xl space-y-4">
+          <section className="lg:col-span-5 bg-[#101B36] border border-indigo-400/20 rounded-2xl p-6 md:p-8 shadow-2xl space-y-4">
             <div>
               <h2 className="text-2xl font-bold">Welcome to AEGIS</h2>
               <p className="text-xs text-[#A9B7C9] mt-1">Sign in to access the research platform</p>
@@ -854,8 +945,14 @@ export default function AegisWorkbenchPage() {
           <span className="px-2.5 py-1 rounded-md bg-[#122038] border border-slate-700 text-[#A9B7C9]">
             {projectId ? `Project ${projectId.slice(0, 8)}` : "No Live Project"}
           </span>
-          <span className="px-2.5 py-1 rounded-md bg-emerald-950/70 border border-emerald-700/50 text-emerald-300 font-medium">
-            ✓ API Ready
+          <span
+            className={`px-2.5 py-1 rounded-md border font-medium ${
+              backendOnline
+                ? "bg-emerald-950/70 border-emerald-700/50 text-emerald-300"
+                : "bg-amber-950/70 border-amber-700/50 text-amber-300"
+            }`}
+          >
+            {backendOnline ? "✓ API Ready" : "! API Offline"}
           </span>
           <button
             type="button"
@@ -1017,37 +1114,6 @@ export default function AegisWorkbenchPage() {
               </div>
 
               <TrendLineChart rangeLabel={analyticsRange} />
-
-              <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-semibold text-sm">How AEGIS Works (1 → 5) &amp; Research Pipeline</h2>
-                    <p className="text-[#A9B7C9]">
-                      Input (Participant &amp; Study Settings) → Process (Labs &amp; Governance) → Output (Verified Analytics &amp; Exports)
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-md bg-[#162844] text-[#79C0FF] font-semibold">
-                    MIT Open Research Build
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                  {[
-                    { step: "1", title: "Login & Consent", desc: "Pseudonym & role auth" },
-                    { step: "2", title: "Participate", desc: "Scenario dialogue tasks" },
-                    { step: "3", title: "Use Controls", desc: "Challenge, memory, pause" },
-                    { step: "4", title: "Get Results", desc: "Rubric & task metrics" },
-                    { step: "5", title: "Safer Digital AI", desc: "Audited evidence export" },
-                  ].map((s) => (
-                    <div key={s.step} className="p-3 rounded-xl bg-[#0A1324] border border-slate-800 space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded bg-[#7C6CFF]/25 text-[#C4B5FD] font-bold text-[11px]">
-                        Step {s.step}
-                      </span>
-                      <p className="font-semibold text-white">{s.title}</p>
-                      <p className="text-[#A9B7C9] text-[11px]">{s.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="bg-[#101D34] border border-slate-800 rounded-xl p-5 space-y-3">
