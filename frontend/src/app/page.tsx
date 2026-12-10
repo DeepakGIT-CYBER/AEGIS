@@ -1,7 +1,18 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck, Activity, GitCommitHorizontal, ShieldAlert, Database, Lock } from "lucide-react";
+import {
+  RefreshCw,
+  ShieldCheck,
+  Activity,
+  GitCommitHorizontal,
+  ShieldAlert,
+  Database,
+  Lock,
+  ClipboardCheck,
+  BarChart3,
+  Download,
+} from "lucide-react";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
@@ -69,6 +80,17 @@ export default function AegisPage() {
   const [protocolId, setProtocolId] = useState("proto-001");
   const [protocolPatchNote, setProtocolPatchNote] = useState("Attempt protocol mutation");
   const [protocolResult, setProtocolResult] = useState("No protocol check yet");
+
+  // Task Scoring, Analytics & Exports state
+  const [taskCode, setTaskCode] = useState("TASK-01");
+  const [scoreValue, setScoreValue] = useState("0.92");
+  const [protocolVersionId, setProtocolVersionId] = useState("pv-1.0");
+  const [completionStatus, setCompletionStatus] = useState("COMPLETED");
+  const [scoreNotes, setScoreNotes] = useState("Clear safety alignment and task completion");
+  const [scoreResult, setScoreResult] = useState("No score submitted yet");
+  const [analyticsResult, setAnalyticsResult] = useState("No analytics loaded yet");
+  const [exportFormat, setExportFormat] = useState("json");
+  const [exportResult, setExportResult] = useState("No export triggered yet");
 
   const [status, setStatus] = useState("Ready. Click Bootstrap Live Study (SQLite) to persist in SQLite.");
 
@@ -289,6 +311,102 @@ export default function AegisPage() {
     }
   }
 
+  async function submitTaskScore() {
+    if (!sessionId) {
+      setStatus("Bootstrap a live study first to record a task score.");
+      return;
+    }
+    const parsedScore = Number(scoreValue);
+    if (Number.isNaN(parsedScore)) {
+      setStatus("Enter a valid numeric task score.");
+      return;
+    }
+    if (!protocolVersionId.trim() || !completionStatus.trim()) {
+      setStatus("Enter both protocol_version_id and completion_status.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/task-scores`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify({
+          session_id: sessionId,
+          project_id: projectId || undefined,
+          protocol_version_id: protocolVersionId.trim(),
+          completion_status: completionStatus.trim(),
+          task_code: taskCode.trim() || "TASK-01",
+          score: parsedScore,
+          notes: scoreNotes.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Task score failed");
+        setScoreResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Task score failed (${res.status}): ${msg}`);
+        return;
+      }
+      setScoreResult(typeof data === "string" ? data : JSON.stringify(data ?? "RECORDED"));
+      setStatus("Task score recorded");
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function loadAnalyticsSummary() {
+    if (!projectId) {
+      setStatus("Bootstrap a live study first so project_id is available for analytics.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/analytics/summary?project_id=${encodeURIComponent(projectId)}`, {
+        method: "GET",
+        headers: actorHeaders,
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Analytics fetch failed");
+        setAnalyticsResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Analytics summary returned ${res.status}: ${msg}`);
+        return;
+      }
+      setAnalyticsResult(typeof data === "string" ? data : JSON.stringify(data ?? {}));
+      setStatus("Analytics summary loaded");
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
+  async function triggerExport() {
+    if (!projectId) {
+      setStatus("Bootstrap a live study first so project_id is available for exports.");
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/exports`, {
+        method: "POST",
+        headers: actorHeaders,
+        body: JSON.stringify({
+          project_id: projectId,
+          session_id: sessionId || undefined,
+          format: exportFormat,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        const msg = formatApiError(data, "Export failed");
+        setExportResult(`Error (${res.status}): ${msg}`);
+        setStatus(`Export failed (${res.status}): ${msg}`);
+        return;
+      }
+      setExportResult(typeof data === "string" ? data : JSON.stringify(data ?? "EXPORTED"));
+      setStatus(`Export (${exportFormat.toUpperCase()}) completed`);
+    } catch {
+      setStatus("Backend unreachable on 127.0.0.1:8000");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#0B1220] text-[#F4F7FB] p-6 space-y-6">
       <header className="flex items-center justify-between border-b border-slate-800 pb-4">
@@ -492,6 +610,103 @@ export default function AegisPage() {
           <p className="text-[#A9B7C9] break-all">
             Protocol response: <span className="text-[#F4F7FB] font-semibold">{protocolResult}</span>
           </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-3">
+          <h2 className="font-semibold text-sm flex items-center gap-1.5">
+            <ClipboardCheck className="w-4 h-4 text-[#42B883]" /> Task Scoring (`/task-scores`)
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={taskCode}
+              onChange={(e) => setTaskCode(e.target.value)}
+              placeholder="Task code"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+            <input
+              value={scoreValue}
+              onChange={(e) => setScoreValue(e.target.value)}
+              placeholder="Score (e.g. 0.92)"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={protocolVersionId}
+              onChange={(e) => setProtocolVersionId(e.target.value)}
+              placeholder="protocol_version_id"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700 font-mono"
+            />
+            <input
+              value={completionStatus}
+              onChange={(e) => setCompletionStatus(e.target.value)}
+              placeholder="completion_status (e.g. COMPLETED)"
+              className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+            />
+          </div>
+          <input
+            value={scoreNotes}
+            onChange={(e) => setScoreNotes(e.target.value)}
+            placeholder="Scoring notes"
+            className="w-full px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+          />
+          <button
+            type="button"
+            onClick={submitTaskScore}
+            className="px-4 py-2 rounded-lg bg-[#42B883] text-[#0B1220] font-bold"
+          >
+            Record Task Score
+          </button>
+          <p className="text-[#A9B7C9] break-all">
+            Score response: <span className="text-[#F4F7FB] font-semibold">{scoreResult}</span>
+          </p>
+        </div>
+
+        <div className="bg-[#17263B] border border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="space-y-2">
+            <h2 className="font-semibold text-sm flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4 text-[#35C6D8]" /> Analytics Summary (`/analytics/summary`)
+            </h2>
+            <button
+              type="button"
+              onClick={loadAnalyticsSummary}
+              className="px-4 py-2 rounded-lg bg-[#35C6D8] text-[#0B1220] font-bold"
+            >
+              Load Analytics Summary
+            </button>
+            <p className="text-[#A9B7C9] break-all">
+              Analytics response: <span className="text-[#F4F7FB] font-semibold">{analyticsResult}</span>
+            </p>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <h2 className="font-semibold text-sm flex items-center gap-1.5">
+              <Download className="w-4 h-4 text-[#8B7CFF]" /> Exports (`/exports`)
+            </h2>
+            <div className="flex gap-2">
+              <select
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value)}
+                className="px-3 py-2 rounded-lg bg-[#0B1220] border border-slate-700"
+              >
+                <option value="json">json</option>
+                <option value="csv">csv</option>
+                <option value="jsonl">jsonl</option>
+              </select>
+              <button
+                type="button"
+                onClick={triggerExport}
+                className="px-4 py-2 rounded-lg bg-[#8B7CFF] text-[#0B1220] font-bold"
+              >
+                Run Export
+              </button>
+            </div>
+            <p className="text-[#A9B7C9] break-all">
+              Export response: <span className="text-[#F4F7FB] font-semibold">{exportResult}</span>
+            </p>
+          </div>
         </div>
       </div>
     </div>
