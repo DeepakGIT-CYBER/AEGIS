@@ -239,6 +239,26 @@ export default function AegisPremiumWorkbenchPage() {
       const proj = await pRes.json();
       setProjectId(proj.id);
 
+      try {
+        const protoRes = await fetch(`${API_BASE}/api/v1/protocols`, {
+          method: "POST",
+          headers: actorHeaders,
+          body: JSON.stringify({
+            project_id: proj.id,
+            version_label: "v1.0",
+            title: `${projectName} Protocol v1.0`,
+          }),
+        });
+        if (protoRes.ok) {
+          const protoData = await protoRes.json();
+          if (protoData && protoData.id) {
+            setProtocolVersionId(String(protoData.id));
+          }
+        }
+      } catch {
+        // Keep existing protocolVersionId fallback if protocol creation fails
+      }
+
       await fetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
         headers: actorHeaders,
