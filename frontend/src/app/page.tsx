@@ -113,8 +113,8 @@ export default function AegisPremiumWorkbenchPage() {
   const [sessionState, setSessionState] = useState("CREATED");
   const [consentGranted, setConsentGranted] = useState(false);
 
-  const [transitionAction, setTransitionAction] = useState<string>("assign");
-  const [transitionNote, setTransitionNote] = useState("Assign researcher to session");
+  const [transitionAction, setTransitionAction] = useState<string>("start");
+  const [transitionNote, setTransitionNote] = useState("Start session in SQLite");
   const [candidateText, setCandidateText] = useState("Routine check-in within scope");
   const [boundaryResult, setBoundaryResult] = useState("Not evaluated yet");
 
