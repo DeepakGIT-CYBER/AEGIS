@@ -104,7 +104,7 @@ class ConsentCreate(BaseModel):
     pseudonym_code: str = "PS-001"
     project_id: str
     consent_version: str = "v1.0"
-    status: str = "GRANTED"
+    status: str = Field(default="PENDING", pattern="^(PENDING|GRANTED|WITHDRAWN)$")
 
 class GateCheckRequest(BaseModel):
     pseudonym_code: str
