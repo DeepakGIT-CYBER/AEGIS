@@ -15,6 +15,12 @@ flowchart LR
   FastAPI --> OpenAPI[OpenAPI / Swagger]
 ```
 
+## Authentication and authorisation
+
+The upgrade branch adds a server-side login endpoint at `/auth/login`. Accounts are provisioned through the backend-only `AEGIS_USERS_JSON` secret using PBKDF2-SHA256 password hashes. Successful login issues an HMAC-SHA256 signed bearer token with an eight-hour expiry. Every `/api/v1/*` request requires a valid token; caller-supplied actor and role headers are replaced with identity claims from the signed token. Reviewer accounts are read-only. Browser origins are restricted by `AEGIS_CORS_ORIGINS`.
+
+This is a first security baseline, not a completed enterprise identity system. There is no external identity provider, MFA, distributed login rate limiting, token revocation list, fine-grained project-level policy, or independent penetration-test evidence yet. Keep accounts and signing secrets in the backend secret store only.
+
 ## Frontend
 
 The Next.js application is under `frontend/`. Its main workbench is implemented in the App Router and presents dashboard, companion, memory, experiment, analytics, co-design, literature, documentation, and governance views. The public project overview is available at `/about`.
@@ -29,11 +35,11 @@ The current backend includes SQLite access and an optional Ollama-compatible int
 
 ## Persistence
 
-The current database configuration is SQLite. A local SQLite file is not a managed, highly available database. On ephemeral hosting storage, data may be lost on restart or redeploy. Production research use requires managed persistent storage, schema migrations, backup automation, restore testing, and a documented retention/deletion policy.
+The current database configuration is SQLite. The task-score table now includes a compatibility migration for the fields used by the analytics endpoint, but this is not a general database migration framework. A local SQLite file is not a managed, highly available database. On ephemeral hosting storage, data may be lost on restart or redeploy. Production research use requires managed persistent storage, a complete migration framework, backup automation, restore testing, and a documented retention/deletion policy. PostgreSQL support has not yet been implemented; do not configure a PostgreSQL URL and assume the current SQLite-specific SQL will work.
 
 ## Trust boundaries and security work
 
-The repository's current implementation requires further security work before public research use:
+The repository's current implementation still requires further security work before public research use:
 
 - replace client-supplied identity/role headers and demonstration login assumptions with server-verified authentication;
 - enforce authorisation on every protected endpoint, not only in the interface;
