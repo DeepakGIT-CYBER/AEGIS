@@ -37,7 +37,7 @@ export default function AboutPage() {
         <section className="grid gap-10 py-16 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
           <div>
             <p className="mb-4 text-xs font-semibold uppercase tracking-[0.3em] text-cyan-300">
-              Independent AI research project · Version 3.1 upgrade
+              Independent AI research project · Version 3.0.0 release candidate
             </p>
             <h1 className="max-w-4xl text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">
               Building AI systems that people can understand, question, and control.
