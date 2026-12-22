@@ -126,23 +126,16 @@ From the `backend` directory, run:
 python scripts/bootstrap_security.py --email you@example.com --name "Deepak Reddy" --role admin
 ```
 
-Enter a strong password when prompted. The script prints three values:
+Enter a strong password when prompted. The script creates `backend/.env`, which is excluded by Git. It contains:
 
 - `AEGIS_USERS_JSON` — account metadata and a PBKDF2-SHA256 password hash;
 - `AEGIS_AUTH_SECRET` — a random signing secret;
-- `AEGIS_CORS_ORIGINS` — the allowed browser origin.
+- `AEGIS_CORS_ORIGINS` — the allowed browser origin;
+- `AEGIS_DB_PATH` — the local SQLite database path.
 
-Set the first two values in the same terminal before starting the backend. In PowerShell:
+The backend loads this file automatically when it starts. Do not upload it, commit it, or share its contents publicly.
 
-```powershell
-$env:AEGIS_USERS_JSON = '<paste the generated JSON value>'
-$env:AEGIS_AUTH_SECRET = '<paste the generated signing secret>'
-$env:AEGIS_CORS_ORIGINS = 'http://localhost:3000'
-```
-
-In macOS/Linux, use `export AEGIS_USERS_JSON='...'`, `export AEGIS_AUTH_SECRET='...'`, and `export AEGIS_CORS_ORIGINS='http://localhost:3000'`.
-
-For Render, add these variables to the **backend service only** in the Render dashboard. Use the exact generated values, and set `AEGIS_CORS_ORIGINS` to `https://aegis-web-ienf.onrender.com`. Never put these secrets in GitHub, README files, frontend environment variables, or screenshots. If the secrets are missing, sign-in fails closed.
+For Render, copy the values from this local `.env` file into the **backend service only** in the Render dashboard. Set `AEGIS_CORS_ORIGINS` to `https://aegis-web-ienf.onrender.com`. Never put secrets in GitHub, README files, frontend environment variables, or screenshots. If the secrets are missing, sign-in fails closed.
 
 The current API uses SQLite. `AEGIS_DB_PATH` can point to a mounted persistent disk path, but the existing free Render service does not have a persistent disk configured. Do not use it for real research records until durable storage, backup, and restore have been provisioned and tested.
 
