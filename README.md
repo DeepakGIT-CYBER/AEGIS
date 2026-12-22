@@ -20,7 +20,7 @@
 
 > How can people understand, challenge, correct, and retain meaningful control over AI-companion behaviour and stored conversational memory?
 
-The platform brings together an interactive research interface, a Python API, structured local data storage, memory-control workflows, study and experiment views, analytics, co-design proposals, and governance-oriented records.
+The platform brings together an interactive research interface, a Python API, structured local data storage, memory-control workflows, study and experiment views, analytics, co-design proposals, and governance-oriented records. The API now requires explicit GRANTED consent before creating a participant session; consent defaults to PENDING.
 
 AEGIS is intended to support prototyping, research-method development, and controlled evaluation. It is **not represented as a clinically validated system, a certified safety product, or a production-ready enterprise platform**. Its safeguards, AI behaviour, access controls, and research workflows require further independent testing before real participant or sensitive data is used.
 
