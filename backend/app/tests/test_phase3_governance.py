@@ -1,8 +1,9 @@
 ﻿from fastapi.testclient import TestClient
 from app.core.database import Base, engine
 from app.main import app
+from app.tests.auth_helpers import auth_headers
 
-client = TestClient(app)
+client = TestClient(app, headers=auth_headers())
 
 
 def setup_function():
@@ -11,7 +12,7 @@ def setup_function():
 
 
 def test_unauthenticated_rejected():
-    res = client.get("/api/v1/projects")
+    res = TestClient(app).get("/api/v1/projects")
     assert res.status_code == 401
 
 
@@ -19,7 +20,7 @@ def test_participant_cannot_create_project():
     res = client.post(
         "/api/v1/projects",
         json={"name": "Unauthorized Study"},
-        headers={"X-Actor-Id": "p-01", "X-Actor-Role": "participant"},
+        headers=auth_headers("reviewer@example.test", "reviewer"),
     )
     assert res.status_code == 403
 
