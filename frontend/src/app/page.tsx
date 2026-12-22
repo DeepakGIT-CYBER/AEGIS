@@ -336,7 +336,7 @@ export default function AegisResearchWorkbench() {
     try {
       const pRes = await apiFetch(`${API_BASE}//api/v1/projects`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": actorId, "X-Actor-Role": "researcher" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: studyTitle, description: `${protocolVersion} | ${taskSet}`, owner_id: actorId }),
       });
       if (pRes.ok) {
@@ -345,12 +345,12 @@ export default function AegisResearchWorkbench() {
         setProjectId(pid);
         await apiFetch(`${API_BASE}//api/v1/consents`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: "GRANTED" }),
         });
         const sRes = await apiFetch(`${API_BASE}//api/v1/sessions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ project_id: pid, participant_label: "participant-01", pseudonym_code: consentCode, scenario: scenarioText }),
         });
         let sid = sessionId;
