@@ -128,6 +128,9 @@ export default function AegisResearchWorkbench() {
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [fullName, setFullName] = useState("");
 
   const [activeView, setActiveView] = useState<ViewId>("dashboard");
   const [topTab, setTopTab] = useState("Command Centre");
@@ -256,15 +259,27 @@ export default function AegisResearchWorkbench() {
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setAuthError("");
+    setAuthNotice("");
+    const registering = authMode === "register";
     try {
-      const response = await apiFetch(`${API_BASE}/auth/login`, {
+      const response = await apiFetch(`${API_BASE}/auth/${registering ? "register" : "login"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+          ...(registering ? { name: fullName.trim() } : {}),
+        }),
       });
       const payload = await response.json().catch(() => ({}));
+      if (response.status === 202 && registering) {
+        setAuthNotice(payload.detail || "Account created. Check your email for the verification link, then sign in.");
+        setAuthMode("login");
+        setPassword("");
+        return;
+      }
       if (!response.ok) {
-        setAuthError(payload.detail || "Sign-in failed. Check your account or contact the AEGIS administrator.");
+        setAuthError(payload.detail || (registering ? "Account creation failed." : "Sign-in failed. Check your email and password."));
         return;
       }
       if (rememberMe) {
@@ -274,7 +289,7 @@ export default function AegisResearchWorkbench() {
         window.sessionStorage.setItem("aegis_access_token", payload.access_token);
         window.localStorage.removeItem("aegis_access_token");
       }
-      const roleLabel = String(payload.role || "researcher");
+      const roleLabel = String(payload.role || "reviewer");
       const initials = String(payload.name || payload.email).split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase();
       setActiveAccount({ email: payload.email, role: roleLabel, initials, name: payload.name || payload.email });
       setAuthenticated(true);
@@ -570,27 +585,39 @@ export default function AegisResearchWorkbench() {
 
           <section className="lg:col-span-5 p-8 sm:p-10 bg-[#081024] flex flex-col justify-between">
             <div>
-              <h2 className="text-2xl font-bold text-white">Welcome to AEGIS</h2>
-              <p className="mt-1 text-sm text-slate-400">Sign in to access the research platform</p>
+              <h2 className="text-2xl font-bold text-white">{authMode === "register" ? "Create evaluator account" : "Welcome to AEGIS"}</h2>
+              <p className="mt-1 text-sm text-slate-400">{authMode === "register" ? "Create your own secure account to access the research platform." : "Sign in to access the research platform."}</p>
 
               <form onSubmit={handleSignIn} className="mt-6 space-y-4">
+                {authMode === "register" ? (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-300 mb-1.5">Full name</label>
+                    <input type="text" required minLength={2} maxLength={80} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-xl border border-slate-700/80 bg-[#0d1834] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500" />
+                  </div>
+                ) : null}
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1.5">Email address</label>
-                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-slate-700/80 bg-[#0d1834] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500" />
+                  <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-slate-700/80 bg-[#0d1834] px-3.5 py-2.5 text-sm text-white outline-none focus:border-violet-500" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+                  <label className="block text-xs font-medium text-slate-300 mb-1.5">Password {authMode === "register" ? "(minimum 12 characters)" : ""}</label>
                   <div className="flex items-center rounded-xl border border-slate-700/80 bg-[#0d1834] pr-2 focus-within:border-violet-500">
-                    <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-transparent px-3.5 py-2.5 text-sm text-white outline-none" />
+                    <input type={showPassword ? "text" : "password"} required minLength={authMode === "register" ? 12 : 1} maxLength={128} autoComplete={authMode === "register" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-transparent px-3.5 py-2.5 text-sm text-white outline-none" />
                     <button type="button" onClick={() => setShowPassword((v) => !v)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-800">{showPassword ? "Hide" : "Show"}</button>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="accent-violet-600 rounded" /><span>Remember me</span></label>
-                  <span className="text-slate-500">Accounts are provisioned by the project administrator.</span>
-                </div>
-                {authError ? <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{authError}</p> : null}
-                <button type="submit" className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/50 transition">Sign In</button>
+                {authMode === "login" ? (
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="accent-violet-600 rounded" /><span>Remember me</span></label>
+                    <span className="text-slate-500">New evaluator? Create an account below.</span>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">New accounts receive reviewer (read-only) access. Email verification may be required before signing in.</p>
+                )}
+                {authNotice ? <p role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">{authNotice}</p> : null}
+                {authError ? <p role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{authError}</p> : null}
+                <button type="submit" className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/50 transition">{authMode === "register" ? "Create Account" : "Sign In"}</button>
+                <button type="button" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); setAuthNotice(""); }} className="w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-violet-500 transition">{authMode === "login" ? "Create a new evaluator account" : "Already registered? Sign in"}</button>
               </form>
             </div>
 

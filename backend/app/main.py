@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.core.database import Base, DB_PATH, engine
-from app.security import authenticate, issue_token, verify_token
+from app.security import authenticate, issue_token, register_user, verify_token
 
 OLLAMA_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2")
@@ -204,12 +204,65 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=1024)
 
 
-@app.post("/auth/login")
-def login(data: LoginRequest) -> Dict[str, Any]:
-    user = authenticate(data.email, data.password)
-    if not user:
-        raise HTTPException(status_code=401, detail="Invalid email or password")
+class RegisterRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=12, max_length=128)
+    name: str = Field(..., min_length=2, max_length=80)
+
+
+_auth_rate_buckets: dict[str, list[float]] = {}
+
+
+def enforce_auth_rate_limit(request: Request, action: str) -> None:
+    client_ip = request.client.host if request.client else "unknown"
+    key = f"{action}:{client_ip}"
+    now = time.monotonic()
+    recent = [stamp for stamp in _auth_rate_buckets.get(key, []) if now - stamp < 60]
+    if len(recent) >= 8:
+        raise HTTPException(status_code=429, detail="Too many attempts. Wait one minute and try again.")
+    recent.append(now)
+    _auth_rate_buckets[key] = recent
+
+
+@app.post("/auth/register")
+def register(data: RegisterRequest, request: Request) -> JSONResponse:
+    enforce_auth_rate_limit(request, "register")
     try:
+        user = register_user(data.email, data.password, data.name)
+        if not user["confirmed"]:
+            return JSONResponse(
+                status_code=202,
+                content={
+                    "status": "verification_required",
+                    "email": user["email"],
+                    "detail": "Account created. Check your email for the verification link, then sign in.",
+                },
+            )
+        token = issue_token({key: user[key] for key in ("email", "role", "name")})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return JSONResponse(
+        status_code=201,
+        content={
+            "access_token": token,
+            "token_type": "bearer",
+            "expires_in": 28800,
+            "email": user["email"],
+            "role": "reviewer",
+            "name": user["name"],
+        },
+    )
+
+
+@app.post("/auth/login")
+def login(data: LoginRequest, request: Request) -> Dict[str, Any]:
+    enforce_auth_rate_limit(request, "login")
+    try:
+        user = authenticate(data.email, data.password)
+        if not user:
+            raise HTTPException(status_code=401, detail="Invalid email or password")
         token = issue_token(user)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
