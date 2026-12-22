@@ -99,6 +99,15 @@ foreach ($key in @("AEGIS_USERS_JSON", "AEGIS_AUTH_SECRET")) {
 }
 
 Write-Host "Running backend compilation and tests, frontend lint, TypeScript and production build..." -ForegroundColor Cyan
-& (Join-Path $ProjectRoot "scripts\start-aegis-local.ps1") -ProjectRoot $ProjectRoot
+try {
+  & (Join-Path $ProjectRoot "scripts\start-aegis-local.ps1") -ProjectRoot $ProjectRoot
+  if (-not $?) {
+    throw "Local verification/startup helper reported failure. AEGIS services were not declared ready."
+  }
+} catch {
+  Write-Host "AEGIS REPAIR FAILED — no success status is being reported." -ForegroundColor Red
+  Write-Host $_.Exception.Message -ForegroundColor Red
+  throw
+}
 
-Write-Host "Startup helper returned. Confirm the local URLs and health checks above." -ForegroundColor Green
+Write-Host "AEGIS verification/startup helper completed successfully." -ForegroundColor Green
