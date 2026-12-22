@@ -5,3 +5,4 @@ httpx
 pytest
 alembic
 pydantic
+pydantic-settings
