@@ -290,7 +290,7 @@ export default function AegisResearchWorkbench() {
         window.localStorage.removeItem("aegis_access_token");
       }
       const roleLabel = String(payload.role || "reviewer");
-      const initials = String(payload.name || payload.email).split(/\\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase();
+      const initials = String(payload.name || payload.email).split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase();
       setActiveAccount({ email: payload.email, role: roleLabel, initials, name: payload.name || payload.email });
       setAuthenticated(true);
       setActivityMessage(`Authenticated as ${payload.name || payload.email} (${roleLabel})`);
