@@ -121,6 +121,11 @@ def register_user(email: str, password: str, name: str) -> dict[str, Any]:
         "signup",
         {"email": normalized_email, "password": password, "data": {"full_name": clean_name}},
     )
+    if not isinstance(result, dict):
+        raise ValueError(
+            "Unable to create this account. Check the details, use a password "
+            "of at least 12 characters, or try signing in."
+        )
     user = result.get("user") or result
     if not isinstance(user, dict) or not user.get("email"):
         raise ValueError(
