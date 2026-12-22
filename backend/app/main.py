@@ -573,12 +573,18 @@ from pydantic import BaseModel, Field
 class TaskScoreCreate(BaseModel):
     project_id: str = Field(default="proj-default", min_length=1)
     session_id: str = Field(default="sess-default", min_length=1)
-    task_name: str = Field(default="Understanding & Control", min_length=1)
-    comprehension: float = Field(default=92.0, ge=0.0, le=100.0)
-    task_success: float = Field(default=87.0, ge=0.0, le=100.0)
-    control_use: float = Field(default=76.0, ge=0.0, le=100.0)
-    usability: float = Field(default=90.0, ge=0.0, le=100.0)
+    task_name: str = Field(default="Unlabelled task", min_length=1)
+    comprehension: float = Field(default=0.0, ge=0.0, le=100.0)
+    task_success: float = Field(default=0.0, ge=0.0, le=100.0)
+    control_use: float = Field(default=0.0, ge=0.0, le=100.0)
+    usability: float = Field(default=0.0, ge=0.0, le=100.0)
     withdrawn: bool = Field(default=False)
+    protocol_version_id: Optional[str] = None
+    task_code: str = "T1"
+    completion_status: str = "COMPLETED"
+    issue_recognition: int = Field(default=0, ge=0)
+    action_choice: int = Field(default=0, ge=0)
+    consequence_explanation: int = Field(default=0, ge=0)
 
 
 # --- AEGIS V2 SAFE WITHDRAWN HELPER ---
@@ -692,6 +698,15 @@ def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Head
     try:
         row_id = f"ts-{uuid.uuid4().hex[:8]}"
         now_iso = datetime.now(timezone.utc).isoformat()
+        withdrawn = payload.withdrawn or payload.completion_status.upper() == "WITHDRAWN"
+        legacy_score = payload.issue_recognition + payload.action_choice + payload.consequence_explanation
+        has_legacy_score = any((payload.issue_recognition, payload.action_choice, payload.consequence_explanation))
+        total_score = None if withdrawn else (
+            legacy_score if has_legacy_score else int(round(
+                payload.comprehension + payload.task_success + payload.control_use + payload.usability
+            ))
+        )
+        completion = "WITHDRAWN" if withdrawn else payload.completion_status.upper()
         conn.execute(
             """
             INSERT INTO task_scores (
@@ -700,20 +715,10 @@ def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Head
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                row_id,
-                payload.session_id,
-                "not-applicable",
-                payload.task_name,
-                "WITHDRAWN" if payload.withdrawn else "COMPLETED",
-                None if payload.withdrawn else int(round(payload.comprehension + payload.task_success + payload.control_use + payload.usability)),
-                payload.project_id,
-                payload.task_name,
-                payload.comprehension,
-                payload.task_success,
-                payload.control_use,
-                payload.usability,
-                1 if payload.withdrawn else 0,
-                now_iso,
+                row_id, payload.session_id, payload.protocol_version_id or "not-applicable",
+                payload.task_code, completion, total_score, payload.project_id, payload.task_name,
+                payload.comprehension, payload.task_success, payload.control_use, payload.usability,
+                1 if withdrawn else 0, now_iso,
             ),
         )
         record_event(conn, x_actor_id or "system", "analytics", f"Recorded task score {row_id}", 2.0)
@@ -740,7 +745,7 @@ def get_live_analytics_summary():
         _ensure_task_scores_cols(conn)
         rows = conn.execute("SELECT * FROM task_scores ORDER BY created_at DESC").fetchall()
         active_rows = [r for r in rows if not _row_is_withdrawn(r)]
-        denom = max(1, len(active_rows))
+        denom = len(active_rows)
         if active_rows:
             comp = round(sum(float(_row_val(r, "comprehension", 0.0)) for r in active_rows) / denom, 1)
             succ = round(sum(float(_row_val(r, "task_success", 0.0)) for r in active_rows) / denom, 1)
