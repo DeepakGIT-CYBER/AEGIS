@@ -43,23 +43,27 @@ $nodeInfo = node -p "'version=' + process.version + '; arch=' + process.arch + '
 Assert-ExitCode "Node.js diagnostic"
 Write-Host $nodeInfo
 
-# A low NODE_OPTIONS heap cap can cause npm to crash near 40-50 MB.
-# Override only for this PowerShell process; do not change Windows-wide settings.
+# Windows reported less than 1 GB free physical memory and less than 0.4 GB
+# free commit at the last failed run. Do not launch npm until the system has room.
+$osMemory = Get-CimInstance Win32_OperatingSystem
+$freeCommitMB = [math]::Round($osMemory.FreeVirtualMemory / 1024, 0)
+$freeRamMB = [math]::Round($osMemory.FreePhysicalMemory / 1024, 0)
+Write-Host "Available RAM: $freeRamMB MB; available commit: $freeCommitMB MB"
+if ($freeCommitMB -lt 3072) {
+  throw "Windows has only $freeCommitMB MB free commit. Enable/increase the Windows page file to at least 12 GB, restart Windows, close memory-heavy apps, and rerun. npm was not started."
+}
+
+# Use a conservative Node heap; the machine has 8 GB RAM.
 $previousNodeOptions = $env:NODE_OPTIONS
 try {
-  if ($env:NODE_OPTIONS -match '--max[-_]old[-_]space[-_]size[= ](\d+)') {
-    $configuredHeap = [int]$Matches[1]
-    if ($configuredHeap -lt 1024) {
-      Write-Host "Temporarily raising the Node.js heap limit for dependency installation." -ForegroundColor Yellow
-      $env:NODE_OPTIONS = "--max-old-space-size=2048"
-    }
-  } elseif ([string]::IsNullOrWhiteSpace($env:NODE_OPTIONS)) {
-    $env:NODE_OPTIONS = "--max-old-space-size=2048"
-  }
-  Write-Host "Installing exact frontend dependencies from package-lock.json..." -ForegroundColor Yellow
+  $env:NODE_OPTIONS = "--max-old-space-size=1536"
   Push-Location $Frontend
   try {
-    npm.cmd ci --no-audit --no-fund --prefer-offline --maxsockets=2
+    Write-Host "Regenerating package-lock.json for the corrected ESLint 9 dependency..." -ForegroundColor Yellow
+    npm.cmd install --package-lock-only --ignore-scripts --no-audit --no-fund --maxsockets=1
+    Assert-ExitCode "Frontend lockfile repair"
+    Write-Host "Installing frontend dependencies..." -ForegroundColor Yellow
+    npm.cmd ci --no-audit --no-fund --prefer-offline --maxsockets=1
     Assert-ExitCode "Frontend npm ci"
   } finally { Pop-Location }
 } finally {
