@@ -27,7 +27,9 @@ if (-not (Test-Path $Python)) { throw "Backend virtual environment is missing. R
 if (-not (Test-Path (Join-Path $Frontend "node_modules"))) { throw "Frontend dependencies are missing. Run npm ci in the frontend folder." }
 
 New-Item -ItemType Directory -Path $Logs -Force | Out-Null
-$EnvBackup = Join-Path $Logs "backend-env-backup-$Stamp.txt"
+$SecureBackupRoot = Join-Path $env:LOCALAPPDATA "AEGIS\backups"
+New-Item -ItemType Directory -Path $SecureBackupRoot -Force | Out-Null
+$EnvBackup = Join-Path $SecureBackupRoot "backend-env-backup-$Stamp.env"
 Copy-Item -LiteralPath $EnvFile -Destination $EnvBackup
 $envText = Get-Content -LiteralPath $EnvFile -Raw
 foreach ($required in @("AEGIS_USERS_JSON", "AEGIS_AUTH_SECRET")) {
