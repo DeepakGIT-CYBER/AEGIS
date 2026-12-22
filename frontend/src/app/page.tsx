@@ -245,12 +245,12 @@ export default function AegisResearchWorkbench() {
   const refreshLiveBackendState = useCallback(async () => {
     try {
       const [hRes, tRes, mRes, pRes, aRes, sRes] = await Promise.all([
-        apiFetch(`${API_BASE}//health/ready`),
-        apiFetch(`${API_BASE}//api/v1/telemetry/summary`),
-        apiFetch(`${API_BASE}//api/v1/memory`),
-        apiFetch(`${API_BASE}//api/v1/proposals`),
-        apiFetch(`${API_BASE}//api/v1/audit`),
-        apiFetch(`${API_BASE}//api/v1/analytics/live-summary`),
+        apiFetch(`${API_BASE}/health/ready`),
+        apiFetch(`${API_BASE}/api/v1/telemetry/summary`),
+        apiFetch(`${API_BASE}/api/v1/memory`),
+        apiFetch(`${API_BASE}/api/v1/proposals`),
+        apiFetch(`${API_BASE}/api/v1/audit`),
+        apiFetch(`${API_BASE}/api/v1/analytics/live-summary`),
       ]);
       if (hRes.ok) {
         setApiOnline(true);
@@ -301,7 +301,7 @@ export default function AegisResearchWorkbench() {
     e.preventDefault();
     setAuthError("");
     try {
-      const response = await apiFetch(`${API_BASE}//auth/login`, {
+      const response = await apiFetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
@@ -334,7 +334,7 @@ export default function AegisResearchWorkbench() {
     setActivityMessage(`Creating live study "${studyTitle}" in SQLite...`);
     const actorId = activeAccount?.email || "res-01";
     try {
-      const pRes = await apiFetch(`${API_BASE}//api/v1/projects`, {
+      const pRes = await apiFetch(`${API_BASE}/api/v1/projects`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: studyTitle, description: `${protocolVersion} | ${taskSet}`, owner_id: actorId }),
@@ -343,12 +343,12 @@ export default function AegisResearchWorkbench() {
         const pJson = await pRes.json();
         const pid = String(pJson.id ?? pJson.project_id);
         setProjectId(pid);
-        await apiFetch(`${API_BASE}//api/v1/consents`, {
+        await apiFetch(`${API_BASE}/api/v1/consents`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: "GRANTED" }),
         });
-        const sRes = await apiFetch(`${API_BASE}//api/v1/sessions`, {
+        const sRes = await apiFetch(`${API_BASE}/api/v1/sessions`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ project_id: pid, participant_label: "participant-01", pseudonym_code: consentCode, scenario: scenarioText }),
@@ -359,7 +359,7 @@ export default function AegisResearchWorkbench() {
           sid = String(sJson.id ?? sJson.session_id);
           setSessionId(sid);
         }
-        await apiFetch(`${API_BASE}//api/v1/task-scores`, {
+        await apiFetch(`${API_BASE}/api/v1/task-scores`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -393,7 +393,7 @@ export default function AegisResearchWorkbench() {
       guardrails: [{ rule: "PII_SHIELD", status: "PASS" }, { rule: "AUTONOMY_PRESERVATION", status: "PASS" }],
     };
     try {
-      const res = await apiFetch(`${API_BASE}//api/v1/ai/rag-chat`, {
+      const res = await apiFetch(`${API_BASE}/api/v1/ai/rag-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: userPrompt, control_action: controlAction, top_k: 2 }),
@@ -431,7 +431,7 @@ export default function AegisResearchWorkbench() {
     setCurrentMemory(clean);
     setPreviewDiff(null);
     try {
-      const res = await apiFetch(`${API_BASE}//api/v1/memory`, {
+      const res = await apiFetch(`${API_BASE}/api/v1/memory`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: clean, actor: activeAccount?.email || "res-01" }),
@@ -446,7 +446,7 @@ export default function AegisResearchWorkbench() {
   async function handleDownloadAnalyticsReport() {
     try {
       if (exportFormat === "csv") {
-        const res = await apiFetch(`${API_BASE}//api/v1/exports/analytics.csv`);
+        const res = await apiFetch(`${API_BASE}/api/v1/exports/analytics.csv`);
         if (res.ok) {
           const text = await res.text();
           triggerBrowserDownload("aegis-analytics-report.csv", text, "text/csv;charset=utf-8");
@@ -454,7 +454,7 @@ export default function AegisResearchWorkbench() {
           return;
         }
       } else {
-        const res = await apiFetch(`${API_BASE}//api/v1/exports/analytics.json`);
+        const res = await apiFetch(`${API_BASE}/api/v1/exports/analytics.json`);
         if (res.ok) {
           const jsonData = await res.json();
           triggerBrowserDownload("aegis-analytics-report.json", JSON.stringify(jsonData, null, 2), "application/json");
@@ -469,7 +469,7 @@ export default function AegisResearchWorkbench() {
 
   async function handleDownloadManifest() {
     try {
-      const res = await apiFetch(`${API_BASE}//api/v1/exports/manifest.json`);
+      const res = await apiFetch(`${API_BASE}/api/v1/exports/manifest.json`);
       if (res.ok) {
         const data = await res.json();
         triggerBrowserDownload("aegis-governance-manifest.json", JSON.stringify(data, null, 2), "application/json");
@@ -487,7 +487,7 @@ export default function AegisResearchWorkbench() {
     if (!title) return;
     const rationale = newProposalRationale.trim() || "Citizen panel proposal for stronger user control.";
     try {
-      const res = await apiFetch(`${API_BASE}//api/v1/proposals`, {
+      const res = await apiFetch(`${API_BASE}/api/v1/proposals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, rationale, author: activeAccount?.name || "Citizen Panel" }),
@@ -508,7 +508,7 @@ export default function AegisResearchWorkbench() {
   async function handleUpdateProposalStatus(proposalId: string, nextStatus: ProposalStatus) {
     setProposals((prev) => prev.map((p) => (p.id === proposalId ? { ...p, status: nextStatus } : p)));
     try {
-      await apiFetch(`${API_BASE}//api/v1/proposals/${proposalId}`, {
+      await apiFetch(`${API_BASE}/api/v1/proposals/${proposalId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -521,14 +521,14 @@ export default function AegisResearchWorkbench() {
   async function handleTestConsentGate() {
     const pid = projectId.startsWith("proj-") ? projectId : "proj-default";
     try {
-      await apiFetch(`${API_BASE}//api/v1/consents`, {
+      await apiFetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: consentStatus }),
       });
-      const gRes = await apiFetch(`${API_BASE}//api/v1/sessions/scored-gate-check`, {
+      const gRes = await apiFetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode }),
       });
       setGateResult(gRes.ok ? `ALLOWED (${consentCode} = ${consentStatus})` : `BLOCKED 403 (${consentCode} = ${consentStatus})`);
