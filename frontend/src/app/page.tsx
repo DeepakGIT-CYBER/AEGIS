@@ -310,37 +310,52 @@ export default function AegisResearchWorkbench() {
   }
 
   async function runRagTurn(userPrompt: string, controlAction?: string) {
-    setStepProgress((s) => (s >= 4 ? 1 : s + 1));
-    let replyText = `[${controlAction || "Evaluation"}] Companion calibrated with active memory.`;
+    setStepProgress((value) => (value >= 4 ? 1 : value + 1));
+    const selectedAction = controlAction || "Standard Evaluation";
+    let replyText = "The AI service is unavailable. No model response was generated.";
     let trace: TraceMetadata = {
-      provider: "aegis-rag-policy-engine",
-      controlAction: controlAction || "Standard Evaluation",
-      latencyMs: 11.4,
-      citations: [{ doc_id: "AEGIS-PROT-01", title: "Citizen Agency & Non-Coercive Tone Standard", score: 0.96 }],
-      guardrails: [{ rule: "PII_SHIELD", status: "PASS" }, { rule: "AUTONOMY_PRESERVATION", status: "PASS" }],
+      provider: "unavailable",
+      controlAction: selectedAction,
+      latencyMs: 0,
+      citations: [],
+      guardrails: [],
     };
+    let responseTag = "No verified retrieval trace";
     try {
-      const res = await apiFetch(`${API_BASE}/api/v1/ai/rag-chat`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/ai/rag-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: userPrompt, control_action: controlAction, top_k: 2 }),
+        body: JSON.stringify({ query: userPrompt, control_action: selectedAction, top_k: 2 }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        replyText = String(data.reply || replyText);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        replyText = String(data.detail || `AI request failed with HTTP ${response.status}.`);
+      } else {
+        replyText = String(data.reply || "The AI service returned an empty response.");
         trace = {
-          provider: String(data.provider || trace.provider),
-          controlAction: String(data.control_action || trace.controlAction),
-          latencyMs: Number(data.latency_ms ?? trace.latencyMs),
-          citations: Array.isArray(data.citations) ? data.citations : trace.citations,
-          guardrails: Array.isArray(data.guardrails) ? data.guardrails : trace.guardrails,
+          provider: String(data.provider || "unknown"),
+          controlAction: String(data.control_action || selectedAction),
+          latencyMs: Number(data.latency_ms ?? 0),
+          citations: Array.isArray(data.citations) ? data.citations : [],
+          guardrails: Array.isArray(data.guardrails) ? data.guardrails : [],
         };
+        responseTag = data.retrieval_status === "not_implemented"
+          ? "Direct model response · Retrieval not implemented"
+          : "AI response · Verify evidence independently";
+        if (data.notice) replyText += `\\n\\nSystem note: ${String(data.notice)}`;
         await refreshLiveBackendState();
       }
-    } catch {}
+    } catch {
+      replyText = "The AI backend could not be reached. No response, citation, or guardrail result was generated.";
+    }
     setSelectedTrace(trace);
-    setChatTurns((prev) => [...prev, { id: `t-${Date.now()}`, speaker: "ai", text: replyText, tag: trace.controlAction, trace }]);
-    setActivityMessage(`Executed ${trace.controlAction} (${trace.latencyMs} ms)`);
+    setChatTurns((prev) => [
+      ...prev,
+      { id: `t-${Date.now()}`, speaker: "ai", text: replyText, tag: responseTag, trace },
+    ]);
+    setActivityMessage(
+      `AI provider: ${trace.provider} · ${trace.latencyMs > 0 ? `${trace.latencyMs} ms` : "latency not measured"}`
+    );
   }
 
   async function handleSendCompanionMessage(e: React.FormEvent) {
