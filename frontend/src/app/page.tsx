@@ -673,7 +673,7 @@ export default function AegisResearchWorkbench() {
           <div className="rounded-xl border border-slate-800 bg-[#0b152c] p-3 text-xs space-y-2">
             <div className="flex items-center justify-between">
               <span className={apiOnline ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>● {apiOnline ? "API Connected" : "API Offline"}</span>
-              <span className="text-slate-400">{telemetry.avg_latency_ms}ms</span>
+              <span className="text-slate-400">{telemetry.avg_latency_ms > 0 ? `${telemetry.avg_latency_ms}ms` : "Latency not measured"}</span>
             </div>
             <p className="text-slate-300 line-clamp-2">{activityMessage}</p>
             <button type="button" onClick={() => { window.localStorage.removeItem("aegis_access_token"); window.sessionStorage.removeItem("aegis_access_token"); setActiveAccount(null); setAuthenticated(false); }} className="text-violet-400 hover:underline font-medium">Sign out</button>
