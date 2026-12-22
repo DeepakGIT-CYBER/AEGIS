@@ -53,10 +53,20 @@ if ($freeCommitMB -lt 3072) {
   throw "Windows has only $freeCommitMB MB free commit. Enable/increase the Windows page file to at least 12 GB, restart Windows, close memory-heavy apps, and rerun. npm was not started."
 }
 
-# Use a conservative Node heap; the machine has 8 GB RAM.
+# Keep npm temporary files and cache on the project drive, not the nearly-full C: drive.
+$NpmWork = Join-Path $ProjectRoot ".aegis-npm-work"
+$NpmCache = Join-Path $NpmWork "cache"
+$NpmTemp = Join-Path $NpmWork "tmp"
+New-Item -ItemType Directory -Path $NpmCache,$NpmTemp -Force | Out-Null
 $previousNodeOptions = $env:NODE_OPTIONS
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
+$previousNpmCache = $env:npm_config_cache
 try {
-  $env:NODE_OPTIONS = "--max-old-space-size=1536"
+  $env:NODE_OPTIONS = "--max-old-space-size=1024"
+  $env:TEMP = $NpmTemp
+  $env:TMP = $NpmTemp
+  $env:npm_config_cache = $NpmCache
   Push-Location $Frontend
   try {
     Write-Host "Regenerating package-lock.json for the corrected ESLint 9 dependency..." -ForegroundColor Yellow
@@ -68,6 +78,9 @@ try {
   } finally { Pop-Location }
 } finally {
   $env:NODE_OPTIONS = $previousNodeOptions
+  $env:TEMP = $previousTemp
+  $env:TMP = $previousTmp
+  $env:npm_config_cache = $previousNpmCache
 }
 
 if (-not (Test-Path $EnvFile)) {
