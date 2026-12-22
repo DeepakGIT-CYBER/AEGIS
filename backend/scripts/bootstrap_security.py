@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate AEGIS auth secrets locally; nothing is written to the repository."""
+"""Generate AEGIS auth secrets in a local, Git-ignored environment file."""
 from __future__ import annotations
 
 import argparse
@@ -40,10 +40,6 @@ def main() -> None:
             "password_hash": hash_password(password),
         }
     }
-    print("\nAdd these values to the backend service environment settings. Do not commit them.\n")
-    print("AEGIS_USERS_JSON=" + json.dumps(users, separators=(",", ":")))
-    print("AEGIS_AUTH_SECRET=" + secrets.token_urlsafe(48))
-    print("AEGIS_CORS_ORIGINS=" + args.cors_origin.strip())
     env_values = {
         "AEGIS_USERS_JSON": json.dumps(users, separators=(",", ":")),
         "AEGIS_AUTH_SECRET": secrets.token_urlsafe(48),
