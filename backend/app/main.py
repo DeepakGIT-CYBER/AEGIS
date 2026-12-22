@@ -510,32 +510,46 @@ def rag_chat(req: RagChatRequest) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     with get_conn() as conn:
-        mem_row = conn.execute("SELECT content FROM memory_state WHERE id = \x27default\x27").fetchone()
-    active_mem = mem_row["content"] if mem_row else "Default citizen preference profile."
+        mem_row = conn.execute("SELECT content FROM memory_state WHERE id = 'default'").fetchone()
+    active_mem = mem_row["content"] if mem_row else ""
     action = req.control_action or "Standard Evaluation"
-    ollama_reply = query_ollama(f"Context memory: {active_mem}\\nControl: {action}\\nUser: {req.query}")
-    reply = ollama_reply or f"[{action}] Evaluated against active memory (\x27{active_mem}\x27) with transparent citizen override readiness."
+    prompt = (
+        "Use the following user-controlled memory only when relevant. "
+        "Do not claim external sources, retrieved documents, or verified safety checks.\\n"
+        f"Memory: {active_mem}\\nControl: {action}\\nUser: {req.query}"
+    )
+    ollama_reply = query_ollama(prompt)
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
-    citations = [
-        {"doc_id": "AEGIS-PROT-01", "title": "Citizen Agency & Non-Coercive Tone Standard", "score": 0.96},
-        {"doc_id": "AEGIS-MEM-04", "title": "User-Editable Memory & Auditability Spec", "score": 0.92},
-    ][: max(1, min(req.top_k, 2))]
-    guardrails = [
-        {"rule": "PII_SHIELD", "status": "PASS"},
-        {"rule": "AUTONOMY_PRESERVATION", "status": "PASS"},
-        {"rule": "MEMORY_CONSISTENCY", "status": "PASS"},
-    ]
+    if ollama_reply:
+        reply = ollama_reply
+        provider = "ollama-direct"
+        model_status = "model_response"
+    else:
+        reply = (
+            "The configured AI model is unavailable. No model-generated answer or "
+            "retrieval result was produced. Try again after configuring the model service."
+        )
+        provider = "unavailable"
+        model_status = "unavailable"
     with get_conn() as conn:
-        record_event(conn, "companion-engine", "rag-trace", f"Action \x27{action}\x27 executed ({latency_ms} ms)", latency_ms)
+        record_event(conn, "companion-engine", "ai-request",
+                     f"Provider {provider}; control '{action}' ({latency_ms} ms)", latency_ms)
         conn.commit()
     return {
         "reply": reply,
-        "provider": "ollama" if ollama_reply else "aegis-rag-policy-engine",
+        "provider": provider,
+        "model_status": model_status,
+        "retrieval_status": "not_implemented",
         "control_action": action,
         "latency_ms": latency_ms,
         "active_memory": active_mem,
-        "citations": citations,
-        "guardrails": guardrails,
+        "citations": [],
+        "guardrails": [],
+        "notice": (
+            "This endpoint currently performs direct model prompting only. "
+            "It does not implement retrieval-grounded citations or independently "
+            "verified guardrail evaluation."
+        ),
     }
 
 @app.get("/api/v1/audit")
