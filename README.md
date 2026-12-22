@@ -1,4 +1,4 @@
-# AEGIS 3.1 — Citizen-Centred AI Research & Evaluation Platform
+# AEGIS 3.0.0 — Citizen-Centred AI Research & Evaluation Platform
 
 <p align="center">
   <strong>Designed and developed by Deepak Reddy</strong><br/>
@@ -115,6 +115,36 @@ AEGIS/
 
 Additional files may exist in the repository. This overview highlights the principal application areas rather than listing every source file.
 
+## Configure secure local access
+
+This branch no longer contains public demo usernames or passwords. API v1 endpoints require a server-issued bearer token. You must provision at least one account before signing in.
+
+From the `backend` directory, run:
+
+```powershell
+python scripts/bootstrap_security.py --email you@example.com --name "Deepak Reddy" --role admin
+```
+
+Enter a strong password when prompted. The script prints three values:
+
+- `AEGIS_USERS_JSON` — account metadata and a PBKDF2-SHA256 password hash;
+- `AEGIS_AUTH_SECRET` — a random signing secret;
+- `AEGIS_CORS_ORIGINS` — the allowed browser origin.
+
+Set the first two values in the same terminal before starting the backend. In PowerShell:
+
+```powershell
+$env:AEGIS_USERS_JSON = '<paste the generated JSON value>'
+$env:AEGIS_AUTH_SECRET = '<paste the generated signing secret>'
+$env:AEGIS_CORS_ORIGINS = 'http://localhost:3000'
+```
+
+In macOS/Linux, use `export AEGIS_USERS_JSON='...'`, `export AEGIS_AUTH_SECRET='...'`, and `export AEGIS_CORS_ORIGINS='http://localhost:3000'`.
+
+For Render, add these variables to the **backend service only** in the Render dashboard. Use the exact generated values, and set `AEGIS_CORS_ORIGINS` to `https://aegis-web-ienf.onrender.com`. Never put these secrets in GitHub, README files, frontend environment variables, or screenshots. If the secrets are missing, sign-in fails closed.
+
+The current API uses SQLite. `AEGIS_DB_PATH` can point to a mounted persistent disk path, but the existing free Render service does not have a persistent disk configured. Do not use it for real research records until durable storage, backup, and restore have been provisioned and tested.
+
 ## Run AEGIS locally
 
 You can run the project from **Visual Studio Code** or a terminal. You need Git, Python 3.11 or later, and Node.js compatible with the Next.js version in `frontend/package.json`.
@@ -131,7 +161,7 @@ code .
 
 If the `code` command is not installed, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `AEGIS` directory.
 
-### 2. Start the backend
+### 2. Provision a local administrator and start the backend
 
 **Windows PowerShell**
 
@@ -232,6 +262,22 @@ The backend supports configuration for the database path and Ollama connection t
 
 Do not commit API keys, passwords, private participant records, database files, or other secrets. Use the hosting provider's environment-variable settings for deployment secrets.
 
+## One-command verification (Windows)
+
+After cloning the upgrade branch, run this from the repository root in PowerShell:
+
+```powershell
+.\\scripts\\verify-aegis.ps1
+```
+
+To run the checks and then launch both local development servers:
+
+```powershell
+.\\scripts\\verify-aegis.ps1 -StartLocal
+```
+
+The script installs declared dependencies, runs backend tests and syntax checks, runs the frontend type-check, lint, and production build, and retries dependency installation once after a failed test/type-check. It does **not** rewrite application logic automatically: blindly changing code after an error can introduce security and data-integrity defects. Review any remaining failure output before merging.
+
 ## Research integrity and responsible use
 
 Before using AEGIS in a study involving people or personal information, the deployment must be reviewed and appropriately prepared. At minimum:
@@ -247,15 +293,15 @@ Before using AEGIS in a study involving people or personal information, the depl
 - ensure that analytics are calculated from real, consented records;
 - do not upload confidential or identifiable research data to this public demonstration.
 
-The currently deployed prototype has known work remaining in authentication and authorisation, CORS restrictions, persistent database infrastructure, model-backed retrieval validation, and end-to-end security testing. Treat the hosted instance as a demonstration only until those controls have been implemented and independently verified.
+The upgrade branch adds server-side login using PBKDF2 password hashes, signed eight-hour bearer tokens, reviewer read-only enforcement, and an explicit CORS allowlist. These controls are not active on the existing public deployment until this branch is reviewed, configured with secrets, and deployed. The current data layer remains SQLite; managed PostgreSQL, persistent production storage, distributed rate limiting, stronger session lifecycle controls, model-backed retrieval, and end-to-end security testing remain outstanding. Treat the hosted instance as a demonstration only.
 
 ## Version history and development approach
 
 AEGIS has been developed iteratively. Earlier project versions are retained in Git history and should remain available for comparison and reproducibility.
 
-The current upgrade work is being developed on the separate branch:
+The 3.0.0 hardening work is being developed on the separate branch:
 
-`aegis-v3.1-upgrade`
+`aegis-v3.1-upgrade` (branch label retained for continuity; application release target is 3.0.0).
 
 This branch is intended to provide a controlled next iteration without rewriting historical version files or tags. Changes should be reviewed and tested before they are merged into the deployment branch. A branch name is a development label, not a claim that a release has passed verification.
 
