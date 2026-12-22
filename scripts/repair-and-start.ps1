@@ -38,12 +38,33 @@ Write-Host "Installing backend dependencies..." -ForegroundColor Yellow
 & $Python -m pip install -r (Join-Path $Backend "requirements.txt")
 Assert-ExitCode "Backend dependency installation"
 
-Write-Host "Installing exact frontend dependencies from package-lock.json..." -ForegroundColor Yellow
-Push-Location $Frontend
+Write-Host "Checking Node.js architecture and available heap configuration..." -ForegroundColor Yellow
+$nodeInfo = node -p "'version=' + process.version + '; arch=' + process.arch + '; heapLimitMB=' + Math.round(require('v8').getHeapStatistics().heap_size_limit / 1024 / 1024)"
+Assert-ExitCode "Node.js diagnostic"
+Write-Host $nodeInfo
+
+# A low NODE_OPTIONS heap cap can cause npm to crash near 40-50 MB.
+# Override only for this PowerShell process; do not change Windows-wide settings.
+$previousNodeOptions = $env:NODE_OPTIONS
 try {
-  npm.cmd ci --no-audit --no-fund
-  Assert-ExitCode "Frontend npm ci"
-} finally { Pop-Location }
+  if ($env:NODE_OPTIONS -match '--max[-_]old[-_]space[-_]size[= ](\d+)') {
+    $configuredHeap = [int]$Matches[1]
+    if ($configuredHeap -lt 1024) {
+      Write-Host "Temporarily raising the Node.js heap limit for dependency installation." -ForegroundColor Yellow
+      $env:NODE_OPTIONS = "--max-old-space-size=2048"
+    }
+  } elseif ([string]::IsNullOrWhiteSpace($env:NODE_OPTIONS)) {
+    $env:NODE_OPTIONS = "--max-old-space-size=2048"
+  }
+  Write-Host "Installing exact frontend dependencies from package-lock.json..." -ForegroundColor Yellow
+  Push-Location $Frontend
+  try {
+    npm.cmd ci --no-audit --no-fund --prefer-offline --maxsockets=2
+    Assert-ExitCode "Frontend npm ci"
+  } finally { Pop-Location }
+} finally {
+  $env:NODE_OPTIONS = $previousNodeOptions
+}
 
 if (-not (Test-Path $EnvFile)) {
   Write-Host "No local authentication file exists. Create the first administrator now." -ForegroundColor Yellow
