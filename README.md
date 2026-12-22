@@ -28,7 +28,7 @@ AEGIS is intended to support prototyping, research-method development, and contr
 
 | Resource | Link |
 |---|---|
-| Live web application (currently on the previous deployment branch) | https://aegis-web-ienf.onrender.com/ |
+| Live web application (Render deployment status should be checked before use) | https://aegis-web-ienf.onrender.com/ |
 | New project overview route (available after the upgrade is deployed) | https://aegis-web-ienf.onrender.com/about |
 | Backend API | https://aegis-api-yxtu.onrender.com/ |
 | Interactive API reference | https://aegis-api-yxtu.onrender.com/docs |
@@ -39,7 +39,7 @@ AEGIS is intended to support prototyping, research-method development, and contr
 
 The hosted services use Render's free plan. Initial page loads may take time after inactivity. Availability and the current deployed commit should be checked before relying on the hosted demonstration.
 
-> **Which README are visitors seeing?** This documentation is on the `aegis-v3.1-upgrade` development branch. GitHub's repository homepage displays the README from the default `master` branch until the pull request is reviewed and merged. The upgrade is not deployed just because its branch or pull request exists. To read this version from any phone or computer, open the branch-specific [README link](https://github.com/DeepakGIT-CYBER/AEGIS/blob/aegis-v3.1-upgrade/README.md).
+> **Release and deployment status:** AEGIS 3.0.0 has been merged into `master`. GitHub source availability does not prove that the hosted services are serving the same commit. Check the latest successful frontend and backend deployment records in Render before relying on the live demonstration. The repository and this README are accessible from desktop and mobile browsers.
 
 ## What the platform contains
 
@@ -143,7 +143,7 @@ The current API uses SQLite. `AEGIS_DB_PATH` can point to a mounted persistent d
 
 ## Run AEGIS locally
 
-Use the **upgrade branch** for the current v3.0 hardening work. The default `master` branch is still the previous deployed baseline.
+Use the **`master` branch** for the merged AEGIS 3.0.0 release. The `aegis-v3.1-upgrade` branch is retained as development history; do not assume it is the active release branch.
 
 ### Windows 10/11 and VS Code
 
@@ -227,17 +227,13 @@ Before using AEGIS in a study involving people or personal information, the depl
 - ensure that analytics are calculated from real, consented records;
 - do not upload confidential or identifiable research data to this public demonstration.
 
-The upgrade branch adds server-side login using PBKDF2 password hashes, signed eight-hour bearer tokens, reviewer read-only enforcement, and an explicit CORS allowlist. It also removes fabricated sample metrics, unverified citations, and untested guardrail pass claims from the application views. These controls are not active on the existing public deployment until this branch is reviewed, configured with secrets, and deployed. The current data layer remains SQLite; managed PostgreSQL, persistent production storage, distributed rate limiting, stronger session lifecycle controls, model-backed retrieval, and end-to-end security testing remain outstanding. Treat the hosted instance as a demonstration only.
+The merged AEGIS 3.0.0 code includes server-side login using PBKDF2 password hashes, signed eight-hour bearer tokens, reviewer read-only enforcement, and an explicit CORS allowlist. It also removes fabricated sample metrics, unverified citations, and untested guardrail pass claims from the application views. Confirm the deployed commit and required backend environment variables in Render before assuming these controls are active on the hosted service. The current data layer remains SQLite; managed PostgreSQL, persistent production storage, distributed rate limiting, stronger session lifecycle controls, model-backed retrieval, and end-to-end security testing remain outstanding. Treat the hosted instance as a demonstration only.
 
 ## Version history and development approach
 
 AEGIS has been developed iteratively. Earlier project versions are retained in Git history and should remain available for comparison and reproducibility.
 
-The 3.0.0 hardening work is being developed on the separate branch:
-
-`aegis-v3.1-upgrade` (branch label retained for continuity; application release target is 3.0.0).
-
-This branch is intended to provide a controlled next iteration without rewriting historical version files or tags. Changes should be reviewed and tested before they are merged into the deployment branch. A branch name is a development label, not a claim that a release has passed verification.
+The 3.0.0 hardening work was merged into `master` through pull request #1. The historical branch `aegis-v3.1-upgrade` is retained for continuity and comparison. Earlier version history and tags remain separate from the current release. A merged commit is not, by itself, proof of a successful production deployment.
 
 ## Roadmap
 
