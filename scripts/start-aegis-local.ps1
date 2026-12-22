@@ -55,6 +55,29 @@ $FrontendStderr = Join-Path $Logs "frontend-error-$Stamp.log"
 $env:PYTHONPATH = $Backend
 $env:AEGIS_DB_PATH = Join-Path $Backend "aegis.db"
 $env:AEGIS_CORS_ORIGINS = $originValue
+$env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:$BackendPort"
+$NpmCmd = (Get-Command "npm.cmd" -ErrorAction Stop).Source
+$NpxCmd = (Get-Command "npx.cmd" -ErrorAction Stop).Source
+
+Write-Host "Running backend compile and test suite..." -ForegroundColor Cyan
+Push-Location $Backend
+try {
+  & $Python -m compileall -q app
+  if ($LASTEXITCODE -ne 0) { throw "Backend Python compilation failed." }
+  & $Python -m pytest -q
+  if ($LASTEXITCODE -ne 0) { throw "Backend test suite failed. No server was started." }
+} finally { Pop-Location }
+
+Write-Host "Running frontend lint, type-check and production build..." -ForegroundColor Cyan
+Push-Location $Frontend
+try {
+  & $NpmCmd run lint
+  if ($LASTEXITCODE -ne 0) { throw "Frontend lint failed. No server was started." }
+  & $NpxCmd tsc --noEmit
+  if ($LASTEXITCODE -ne 0) { throw "Frontend TypeScript check failed. No server was started." }
+  & $NpmCmd run build
+  if ($LASTEXITCODE -ne 0) { throw "Frontend production build failed. No server was started." }
+} finally { Pop-Location }
 
 Write-Host "Starting backend on 127.0.0.1:$BackendPort ..."
 $backendArgs = @("-m","uvicorn","app.main:app","--host","127.0.0.1","--port","$BackendPort")
@@ -92,7 +115,6 @@ try {
 $env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:$BackendPort"
 Write-Host "Starting frontend on 127.0.0.1:$FrontendPort ..."
 $frontendArgs = @("run","dev","--","--hostname","127.0.0.1","--port","$FrontendPort")
-$NpmCmd = (Get-Command "npm.cmd" -ErrorAction Stop).Source
 $frontendProc = Start-Process -FilePath $NpmCmd -ArgumentList $frontendArgs -WorkingDirectory $Frontend -RedirectStandardOutput $FrontendStdout -RedirectStandardError $FrontendStderr -PassThru
 
 $frontendReady = $false
