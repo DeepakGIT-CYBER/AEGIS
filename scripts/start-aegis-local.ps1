@@ -54,6 +54,7 @@ $FrontendStdout = Join-Path $Logs "frontend-$Stamp.log"
 $FrontendStderr = Join-Path $Logs "frontend-error-$Stamp.log"
 $env:PYTHONPATH = $Backend
 $env:AEGIS_DB_PATH = Join-Path $Backend "aegis.db"
+$env:AEGIS_CORS_ORIGINS = $originValue
 
 Write-Host "Starting backend on 127.0.0.1:$BackendPort ..."
 $backendArgs = @("-m","uvicorn","app.main:app","--host","127.0.0.1","--port","$BackendPort")
@@ -91,7 +92,8 @@ try {
 $env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:$BackendPort"
 Write-Host "Starting frontend on 127.0.0.1:$FrontendPort ..."
 $frontendArgs = @("run","dev","--","--hostname","127.0.0.1","--port","$FrontendPort")
-$frontendProc = Start-Process -FilePath "npm.cmd" -ArgumentList $frontendArgs -WorkingDirectory $Frontend -RedirectStandardOutput $FrontendStdout -RedirectStandardError $FrontendStderr -PassThru
+$NpmCmd = (Get-Command "npm.cmd" -ErrorAction Stop).Source
+$frontendProc = Start-Process -FilePath $NpmCmd -ArgumentList $frontendArgs -WorkingDirectory $Frontend -RedirectStandardOutput $FrontendStdout -RedirectStandardError $FrontendStderr -PassThru
 
 $frontendReady = $false
 for ($i = 0; $i -lt 60; $i++) {
