@@ -353,23 +353,9 @@ export default function AegisResearchWorkbench() {
           sid = String(sJson.id ?? sJson.session_id);
           setSessionId(sid);
         }
-        await apiFetch(`${API_BASE}/api/v1/task-scores`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            project_id: pid,
-            session_id: sid,
-            task_name: taskSet,
-            comprehension: 92.0,
-            task_success: 87.0,
-            control_use: 76.0,
-            usability: 90.0,
-            withdrawn: false,
-          }),
-        });
         setStudyRunningPct((v) => Math.min(100, v + 5));
         await refreshLiveBackendState();
-        setActivityMessage(`SQLite study ${pid} & score logged.`);
+        setActivityMessage(`Study ${pid} and session ${sid} created. No participant scores were fabricated.`);
         return;
       }
     } catch {}
