@@ -817,11 +817,11 @@ export default function AegisResearchWorkbench() {
                   </div>
 
                   <div className="rounded-xl border border-violet-500/30 bg-[#0b152d] p-4 space-y-2 text-xs">
-                    <div className="flex items-center justify-between"><span className="font-bold text-white">RAG &amp; Guardrail Trace</span><span className="text-emerald-400 font-semibold">{displayTrace?.latencyMs ?? 11.4} ms</span></div>
-                    <p className="text-slate-400">Provider: <span className="text-slate-200">{displayTrace?.provider}</span></p>
-                    {(displayTrace?.guardrails ?? []).map((g) => (
+                    <div className="flex items-center justify-between"><span className="font-bold text-white">AI Response Trace</span><span className="text-slate-300 font-semibold">{displayTrace && displayTrace.latencyMs > 0 ? `${displayTrace.latencyMs} ms` : "Not measured"}</span></div>
+                    <p className="text-slate-400">Provider: <span className="text-slate-200">{displayTrace?.provider ?? "No AI request yet"}</span></p>
+                    {displayTrace?.guardrails.length ? displayTrace.guardrails.map((g) => (
                       <div key={g.rule} className="flex justify-between rounded bg-[#070f23] px-2.5 py-1 border border-slate-800"><span>{g.rule}</span><span className="text-emerald-400 font-semibold">{g.status}</span></div>
-                    ))}
+                    )) : <p className="text-slate-400">No independently verified guardrail evaluation is available.</p>}
                   </div>
                 </div>
               </section>
@@ -834,7 +834,7 @@ export default function AegisResearchWorkbench() {
                     <h1 className="text-2xl font-bold text-white">Memory &amp; Control Lab</h1>
                     <p className="text-xs text-slate-400">Inspect, correct and manage AI memory</p>
                   </div>
-                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">● {apiOnline ? "SQLite Synced" : "Simulation Mode"}</span>
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">● {apiOnline ? "API Connected · SQLite" : "API Offline"}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
