@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AEGIS — Citizen-Centred AI Research & Evaluation Platform",
-  description: "Enterprise AI research, RAG trace inspection, SQLite auditability, and citizen control workbench.",
+  title: "AEGIS — Built by Deepak Reddy | AI Research & Governance Platform",
+  description: "AEGIS is an independent AI research and governance platform designed and developed by Deepak Reddy. Explore its Next.js frontend, FastAPI backend, SQLite integration, memory controls, analytics, and governance workflows.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
