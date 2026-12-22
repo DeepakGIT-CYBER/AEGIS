@@ -602,6 +602,17 @@ export default function AegisResearchWorkbench() {
               <div className="rounded-xl bg-[#071128]/80 p-3 border border-slate-800"><strong className="text-white block">Memory &amp; Control</strong><span className="text-slate-400">SQLite revisions</span></div>
               <div className="rounded-xl bg-[#071128]/80 p-3 border border-slate-800"><strong className="text-white block">Governance Hub</strong><span className="text-slate-400">Consent &amp; audit log</span></div>
             </div>
+            <div className="mt-5 rounded-xl border border-cyan-400/25 bg-[#071128]/80 p-4">
+              <p className="text-[10px] uppercase tracking-[0.2em] text-cyan-300 font-semibold">Independent project • Creator &amp; Lead Developer</p>
+              <p className="mt-1 text-lg font-bold text-white">Deepak Reddy</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">AEGIS is designed and developed by Deepak Reddy, including the user interface, backend API, database integration, and research-governance workflows.</p>
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium">
+                <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER/AEGIS" target="_blank" rel="noreferrer">Source code ↗</a>
+                <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER" target="_blank" rel="noreferrer">Developer profile ↗</a>
+                <a className="text-cyan-300 hover:underline" href="https://aegis-api-yxtu.onrender.com/docs" target="_blank" rel="noreferrer">Backend API docs ↗</a>
+              </div>
+              <p className="mt-3 text-[10px] text-slate-500">Frontend: Next.js &amp; React • Backend: FastAPI • Database: SQLite</p>
+            </div>
           </section>
 
           <section className="lg:col-span-5 p-8 sm:p-10 bg-[#081024] flex flex-col justify-between">
@@ -632,7 +643,7 @@ export default function AegisResearchWorkbench() {
 
             <div className="mt-8 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
               <span>Privacy • Accessibility • Help</span>
-              <span>MIT © 2026 Gajula Deepak</span>
+              <span>AEGIS © 2026 • Created &amp; developed by Deepak Reddy</span>
             </div>
           </section>
         </div>
@@ -1164,7 +1175,7 @@ export default function AegisResearchWorkbench() {
 
           <footer className="border-t border-slate-800/80 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
             <span className="text-emerald-400 font-medium">● {activityMessage}</span>
-            <span>Ctrl+K Palette • MIT © 2026 Gajula Deepak</span>
+            <span>Ctrl+K Palette • AEGIS © 2026 • Built by Deepak Reddy</span>
           </footer>
         </main>
       </div>
