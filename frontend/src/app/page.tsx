@@ -558,6 +558,7 @@ export default function AegisResearchWorkbench() {
               <p className="mt-1 text-lg font-bold text-white">Deepak Reddy</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">AEGIS is designed and developed by Deepak Reddy, including the user interface, backend API, database integration, and research-governance workflows.</p>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium">
+                <a className="text-cyan-300 hover:underline" href="/about">Project overview ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER/AEGIS" target="_blank" rel="noreferrer">Source code ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER" target="_blank" rel="noreferrer">Developer profile ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://aegis-api-yxtu.onrender.com/docs" target="_blank" rel="noreferrer">Backend API docs ↗</a>
