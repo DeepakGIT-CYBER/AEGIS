@@ -1,76 +1,297 @@
-# AEGIS 3.0 — Citizen-Centred AI Research & Evaluation Platform
+# AEGIS 3.1 — Citizen-Centred AI Research & Evaluation Platform
 
-**AEGIS 3.0** (`v3.0` / `v3.0.0`) is a reproducible research and evaluation workbench designed to investigate how adults can understand, challenge, correct, and govern problematic or over-reliant AI-companion interactions.
+<p align="center">
+  <strong>Designed and developed by Deepak Reddy</strong><br/>
+  <em>An independent research prototype for studying human agency, memory control, and accountable AI-companion interactions.</em>
+</p>
 
----
-
-## Core Architecture & Workbench Modules
-
-- **SHIELD LAB**: Research entry and study framing focused on agency, friction, correction, and governance in AI-companion interactions.
-- **Companion Lab**: Interactive environment for live controls, behavioural observation, and execution tracing.
-- **Memory & Control**: Persistent inspection and revision management over stored interaction state and local SQLite records.
-- **Governance Hub**: Consent controls, policy boundaries, and auditability logs supporting accountable human-AI evaluation.
-
----
-
-## Technology Stack
-
-- **Backend**: Python, FastAPI, SQLAlchemy / SQLite (local persistence), and local model/LLM integration (Ollama).
-- **Frontend**: Next.js (Turbopack), TypeScript, and static/standard build support (`NEXT_EXPORT_STATIC`).
-- **Verification & CI**: Automated backend test suite (`pytest`), TypeScript type-checking (`tsc --noEmit`), production/static build checks, and GitHub Actions (`AEGIS CI Verification`).
+<p align="center">
+  <a href="https://aegis-web-ienf.onrender.com/">Live application</a> ·
+  <a href="https://aegis-api-yxtu.onrender.com/docs">API documentation</a> ·
+  <a href="https://github.com/DeepakGIT-CYBER/AEGIS">Source code</a> ·
+  <a href="https://github.com/DeepakGIT-CYBER">Developer profile</a>
+</p>
 
 ---
 
-## Repository & Study Documentation
+## Overview
 
-- `docs/NORTHUMBRIA_STUDY_PROTOCOL.md` — Research study protocol, experimental framing, and evaluation methodology.
-- `docs/NORTHUMBRIA_READINESS_CHECKLIST.md` — Readiness tracking and alignment checklist for PhD research milestones.
-- `deploy/` — Local and deployment configuration assets.
+**AEGIS** is an independently developed AI research and evaluation workbench focused on a practical question:
 
----
+> How can people understand, challenge, correct, and retain meaningful control over AI-companion behaviour and stored conversational memory?
 
-## Local Setup & Verification
+The platform brings together an interactive research interface, a Python API, structured local data storage, memory-control workflows, study and experiment views, analytics, co-design proposals, and governance-oriented records.
 
-### 1. Backend (FastAPI on :8000)
+AEGIS is intended to support prototyping, research-method development, and controlled evaluation. It is **not represented as a clinically validated system, a certified safety product, or a production-ready enterprise platform**. Its safeguards, AI behaviour, access controls, and research workflows require further independent testing before real participant or sensitive data is used.
 
-```powershell
-cd C:\Users\Dell\Desktop\AEGIS\backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+## Project links
+
+| Resource | Link |
+|---|---|
+| Live web application | https://aegis-web-ienf.onrender.com/ |
+| Backend API | https://aegis-api-yxtu.onrender.com/ |
+| Interactive API reference | https://aegis-api-yxtu.onrender.com/docs |
+| API liveness check | https://aegis-api-yxtu.onrender.com/health/live |
+| API readiness check | https://aegis-api-yxtu.onrender.com/health/ready |
+| GitHub repository | https://github.com/DeepakGIT-CYBER/AEGIS |
+| Developer profile | https://github.com/DeepakGIT-CYBER |
+
+The hosted services use Render's free plan. Initial page loads may take time after inactivity. Availability and the current deployed commit should be checked before relying on the hosted demonstration.
+
+## What the platform contains
+
+The current interface is organised into the following work areas:
+
+| Area | Purpose |
+|---|---|
+| Command Centre | A consolidated view of project activity and system status. |
+| Companion Lab | An interactive space for exploring AI-companion scenarios and control actions. |
+| Memory & Control | Interfaces for inspecting and changing stored memory state. |
+| Experiment Studio | Research and protocol-oriented workflows. |
+| Analytics | Views and exports for recorded evaluation measures. |
+| Co-Design | A place to record and review user or stakeholder proposals. |
+| Literature | A research-oriented workspace for literature context. |
+| Documentation | In-application project and workflow guidance. |
+| Governance | Consent, access, audit, and reproducibility-oriented views. |
+
+The presence of a screen or workflow does not, by itself, establish that the underlying process has been independently validated. Some interface values and example records may be demonstration data. Do not interpret sample metrics as findings from real participants.
+
+## Design principles
+
+AEGIS is being developed around these principles:
+
+1. **Human agency:** people should be able to understand and challenge consequential system behaviour.
+2. **Meaningful memory control:** stored information should be inspectable and correctable, with changes made visible.
+3. **Transparency:** system actions and evaluation outputs should be traceable and explainable.
+4. **Research integrity:** distinguish demonstration data, model output, measured results, and verified evidence.
+5. **Privacy by design:** minimise personal data, limit access, and define retention and deletion procedures before collecting research data.
+6. **Reproducibility:** document configurations, test assumptions, and make evaluation procedures repeatable.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[Researcher / Reviewer] --> UI[Next.js and React web interface]
+    UI -->|HTTP / JSON| API[FastAPI application]
+    API --> DB[(SQLite database)]
+    API --> AI[Optional local Ollama integration]
+    API --> GOV[Memory, consent, audit and evaluation workflows]
+    GOV --> DB
+    API --> DOCS[OpenAPI / Swagger documentation]
 ```
 
-Run backend tests:
+### Technology
+
+- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS.
+- **Backend:** Python, FastAPI, Pydantic, Uvicorn.
+- **Current database implementation:** SQLite, with SQLAlchemy database-engine configuration.
+- **Optional model integration:** Ollama-compatible local model endpoint.
+- **Hosting:** Render web services.
+- **API contract:** FastAPI-generated OpenAPI documentation.
+
+The architecture above describes the repository's current implementation direction. It does not imply that every integration is enabled in the hosted environment. In particular, a hosted model provider must be configured and tested before AI responses can be treated as genuine model-backed results.
+
+## Repository layout
+
+```text
+AEGIS/
+├── backend/
+│   ├── app/
+│   │   ├── core/
+│   │   └── main.py
+│   ├── requirements.txt
+│   └── tests/                 # Test location, where present
+├── frontend/
+│   ├── src/
+│   │   └── app/
+│   ├── package.json
+│   └── next.config.ts
+├── docs/
+│   ├── NORTHUMBRIA_STUDY_PROTOCOL.md
+│   └── NORTHUMBRIA_READINESS_CHECKLIST.md
+├── deploy/
+└── README.md
+```
+
+Additional files may exist in the repository. This overview highlights the principal application areas rather than listing every source file.
+
+## Run AEGIS locally
+
+You can run the project from **Visual Studio Code** or a terminal. You need Git, Python 3.11 or later, and Node.js compatible with the Next.js version in `frontend/package.json`.
+
+### 1. Get the source code
+
+Open a terminal:
+
+```bash
+git clone https://github.com/DeepakGIT-CYBER/AEGIS.git
+cd AEGIS
+code .
+```
+
+If the `code` command is not installed, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `AEGIS` directory.
+
+### 2. Start the backend
+
+**Windows PowerShell**
 
 ```powershell
-cd C:\Users\Dell\Desktop\AEGIS\backend
+cd backend
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
 $env:PYTHONPATH = (Get-Location).Path
-.\.venv\Scripts\python.exe -m pytest -q
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 2. Frontend (Next.js on :3000)
+**macOS / Linux**
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+export PYTHONPATH="$PWD"
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+The API should be available at:
+
+- API root: http://127.0.0.1:8000/
+- Swagger UI: http://127.0.0.1:8000/docs
+- Liveness: http://127.0.0.1:8000/health/live
+- Readiness: http://127.0.0.1:8000/health/ready
+
+Keep this backend terminal running.
+
+### 3. Start the frontend
+
+Open a **second terminal** in VS Code.
+
+**Windows PowerShell**
 
 ```powershell
-cd C:\Users\Dell\Desktop\AEGIS\frontend
-npx tsc --noEmit
-npm run build
-npm run start -- -H 127.0.0.1 -p 3000
+cd frontend
+npm install
+$env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:8000"
+npm run dev
 ```
 
-### 3. Health Checks
+**macOS / Linux**
 
-- Backend readiness: http://127.0.0.1:8000/health/ready
-- Frontend workbench: http://127.0.0.1:3000/
+```bash
+cd frontend
+npm install
+NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000" npm run dev
+```
+
+Open http://localhost:3000 in your browser.
+
+For a production build, run these commands from the `frontend` directory:
+
+```bash
+npm run build
+npm run start
+```
+
+### 4. Run available backend checks
+
+From the `backend` directory, with the virtual environment activated:
+
+```bash
+python -m pytest -q
+```
+
+From the `frontend` directory:
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+A passing build confirms that the relevant build step completed; it does not prove security, research validity, or correctness of every user workflow.
+
+## Configuration
+
+The frontend reads the API base URL from:
+
+```text
+NEXT_PUBLIC_API_BASE_URL
+```
+
+For local development, set it to `http://127.0.0.1:8000`. The deployed frontend is configured to call the hosted backend.
+
+The backend supports configuration for the database path and Ollama connection through environment variables, including:
+
+- `AEGIS_DB_PATH`
+- `OLLAMA_BASE_URL`
+- `OLLAMA_MODEL`
+
+Do not commit API keys, passwords, private participant records, database files, or other secrets. Use the hosting provider's environment-variable settings for deployment secrets.
+
+## Research integrity and responsible use
+
+Before using AEGIS in a study involving people or personal information, the deployment must be reviewed and appropriately prepared. At minimum:
+
+- obtain the necessary institutional ethics approval and informed consent;
+- use pseudonymisation and data minimisation;
+- define access permissions and secure authentication;
+- document retention, withdrawal, export, and deletion procedures;
+- verify that backups and recovery procedures work;
+- test privacy and security controls;
+- distinguish real model output from fallback or demonstration responses;
+- validate citations against actual source documents;
+- ensure that analytics are calculated from real, consented records;
+- do not upload confidential or identifiable research data to this public demonstration.
+
+The currently deployed prototype has known work remaining in authentication and authorisation, CORS restrictions, persistent database infrastructure, model-backed retrieval validation, and end-to-end security testing. Treat the hosted instance as a demonstration only until those controls have been implemented and independently verified.
+
+## Version history and development approach
+
+AEGIS has been developed iteratively. Earlier project versions are retained in Git history and should remain available for comparison and reproducibility.
+
+The current upgrade work is being developed on the separate branch:
+
+`aegis-v3.1-upgrade`
+
+This branch is intended to provide a controlled next iteration without rewriting historical version files or tags. Changes should be reviewed and tested before they are merged into the deployment branch. A branch name is a development label, not a claim that a release has passed verification.
+
+## Roadmap
+
+| Priority | Workstream | Completion evidence |
+|---|---|---|
+| 1 | Deployment reliability | Latest intended commit deployed; frontend/API integration and public routes checked. |
+| 2 | Authentication and authorisation | Secure identity, server-side role enforcement, protected endpoints, restricted CORS, and security tests. |
+| 3 | Data durability | Managed persistent database, migrations, backups, restore drills, and documented retention controls. |
+| 4 | AI and retrieval validation | Configured model provider, source-grounded citations, fallback transparency, memory tests, and repeatable evaluations. |
+| 5 | Research governance | Verified consent and withdrawal flows, audit integrity, data minimisation, and documented study procedures. |
+| 6 | Public presentation | Architecture documentation, screenshots, demonstration recording, contribution notes, and release notes. |
+| 7 | Quality assurance | Automated tests, dependency checks, accessibility review, responsive testing, and reproducible deployment. |
+
+A feature is considered complete only when its implementation, tests, and evidence support that claim.
+
+## Creator and project attribution
+
+**Creator and developer:** Deepak Reddy  
+**GitHub:** [DeepakGIT-CYBER](https://github.com/DeepakGIT-CYBER)  
+**Project repository:** [github.com/DeepakGIT-CYBER/AEGIS](https://github.com/DeepakGIT-CYBER/AEGIS)
+
+AEGIS is an independent software and research-prototyping project. The repository is the primary source for implementation history, code, and project documentation.
+
+## Licence
+
+This project is distributed under the [MIT License](LICENSE). Please read the licence file for the applicable permissions, conditions, and warranty disclaimer. The MIT License permits reuse subject to its terms; it does not prevent others from copying or redistributing code. Preserve appropriate copyright and licence notices when distributing permitted copies.
+
+## Acknowledgements
+
+AEGIS builds on the open-source technologies listed above. Their respective authors and communities retain ownership of their projects and trademarks.
 
 ---
 
-## Versioning & Release Baseline
-
-- **Current Baseline**: `v3.0` / `v3.0.0` (**AEGIS 3.0**)
-- **Historical Continuity**: Prior version tags (`v1.0.0` through `v2.0.7`) are preserved in Git history for full traceability.
-
----
-
-## Author & Research Context
-
-- **Author**: Gajula Deepak (`DeepakGIT-CYBER`)
-- **Context**: Northumbria PhD research preparation and citizen-centred AI evaluation systems.
-- **License**: See `LICENSE` (MIT).
+<p align="center">
+  <strong>AEGIS — Human agency. Transparent memory. Accountable AI.</strong><br/>
+  Created and developed by Deepak Reddy.
+</p>
