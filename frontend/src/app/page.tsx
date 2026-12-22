@@ -689,7 +689,7 @@ export default function AegisResearchWorkbench() {
                     <h1 className="text-2xl sm:text-3xl font-bold text-white">Command Centre</h1>
                     <p className="text-sm text-slate-400">Research overview and system status</p>
                   </div>
-                  <span className="rounded-lg border border-slate-800 bg-[#0b152d] px-3.5 py-1.5 text-xs font-medium text-slate-200">Mon, 10 Dec 2026</span>
+                  <span className="rounded-lg border border-slate-800 bg-[#0b152d] px-3.5 py-1.5 text-xs font-medium text-slate-200">Live API data</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
