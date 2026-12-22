@@ -19,7 +19,7 @@ from app.security import authenticate, issue_token, verify_token
 OLLAMA_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2")
 
-app = FastAPI(title="AEGIS Enterprise Research API", version="4.5.0")
+app = FastAPI(title="AEGIS Research API", version="3.0.0")
 _cors_origins = [item.strip() for item in os.environ.get(
     "AEGIS_CORS_ORIGINS",
     "http://localhost:3000,https://aegis-web-ienf.onrender.com",
@@ -36,7 +36,7 @@ app.add_middleware(
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
     path = request.url.path
-    if path.startswith("/api/v1/"):
+    if path.startswith("/api/v1/") and request.method != "OPTIONS":
         authorization = request.headers.get("authorization", "")
         token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
         claims = verify_token(token)
@@ -189,7 +189,7 @@ def query_ollama(prompt: str) -> Optional[str]:
     payload = json.dumps({"model": OLLAMA_MODEL, "prompt": prompt, "stream": False}).encode("utf-8")
     req = url_request.Request(f"{OLLAMA_URL}/api/generate", data=payload, headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with url_request.urlopen(req, timeout=1.0) as resp:
+        with url_request.urlopen(req, timeout=20.0) as resp:
             body = json.loads(resp.read().decode("utf-8"))
             return body.get("response")
     except Exception:
@@ -236,7 +236,7 @@ def health_ready() -> Dict[str, Any]:
     init_db()
     with get_conn() as conn:
         conn.execute("SELECT 1").fetchone()
-    return {"status": "ready", "database": "connected", "ollama_online": probe_ollama(), "version": "4.5.0"}
+    return {"status": "ready", "database": "connected", "ollama_online": probe_ollama(), "version": "3.0.0"}
 
 @app.get("/api/v1/telemetry/summary")
 def telemetry_summary() -> Dict[str, Any]:
