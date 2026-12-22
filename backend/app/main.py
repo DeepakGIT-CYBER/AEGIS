@@ -290,6 +290,9 @@ def create_consent(data: ConsentCreate, x_actor_id: Optional[str] = Header(defau
     ts = now_iso()
     st = data.status.upper()
     with get_conn() as conn:
+        project = conn.execute("SELECT id FROM projects WHERE id = ?", (data.project_id,)).fetchone()
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found")
         conn.execute("INSERT INTO consents (id, project_id, actor_id, pseudonym_code, consent_version, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (cid, data.project_id, actor_id, data.pseudonym_code, data.consent_version, st, ts))
         record_event(conn, actor_id, "consent", f"Consent {st} for {data.pseudonym_code} in {data.project_id}", 1.4)
         conn.commit()
