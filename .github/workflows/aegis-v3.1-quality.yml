@@ -71,13 +71,18 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile(
-            (Join-Path $PWD "scripts/verify-aegis.ps1"),
-            [ref]$tokens,
-            [ref]$errors
-          ) | Out-Null
-          if ($errors.Count -gt 0) {
-            $errors | Format-List
-            throw "PowerShell parser found syntax errors."
+          foreach ($script in @("scripts/verify-aegis.ps1", "scripts/start-aegis-local.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $script),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              Write-Host "Syntax errors in $script"
+              $errors | Format-List
+              throw "PowerShell parser found syntax errors."
+            }
+            Write-Host "PowerShell syntax passed: $script"
           }
-          Write-Host "PowerShell syntax check passed."
