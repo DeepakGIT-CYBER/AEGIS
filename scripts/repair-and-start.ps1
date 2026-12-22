@@ -15,7 +15,7 @@ function Assert-ExitCode([string]$Task) {
 }
 
 Write-Host ""
-Write-Host "AEGIS 3.0 — SAFE REPAIR, VERIFY AND START" -ForegroundColor Cyan
+Write-Host "AEGIS 3.0 - SAFE REPAIR, VERIFY AND START" -ForegroundColor Cyan
 Write-Host "Project: $ProjectRoot"
 
 foreach ($path in @((Join-Path $Backend "app\main.py"), (Join-Path $Backend "requirements.txt"), (Join-Path $Frontend "package.json"), (Join-Path $Frontend "package-lock.json"), (Join-Path $ProjectRoot "scripts\start-aegis-local.ps1"))) {
@@ -63,4 +63,4 @@ foreach ($key in @("AEGIS_USERS_JSON", "AEGIS_AUTH_SECRET")) {
 Write-Host "Running backend compilation and tests, frontend lint, TypeScript and production build..." -ForegroundColor Cyan
 & (Join-Path $ProjectRoot "scripts\start-aegis-local.ps1") -ProjectRoot $ProjectRoot
 
-Write-Host "If the startup script reaches its final green status, use the exact local URLs it prints." -ForegroundColor Green
+Write-Host "Startup helper returned. Confirm the local URLs and health checks above." -ForegroundColor Green
