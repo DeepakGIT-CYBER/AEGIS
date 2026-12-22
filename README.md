@@ -28,7 +28,8 @@ AEGIS is intended to support prototyping, research-method development, and contr
 
 | Resource | Link |
 |---|---|
-| Live web application | https://aegis-web-ienf.onrender.com/ |
+| Live web application (currently on the previous deployment branch) | https://aegis-web-ienf.onrender.com/ |
+| New project overview route (available after the upgrade is deployed) | https://aegis-web-ienf.onrender.com/about |
 | Backend API | https://aegis-api-yxtu.onrender.com/ |
 | Interactive API reference | https://aegis-api-yxtu.onrender.com/docs |
 | API liveness check | https://aegis-api-yxtu.onrender.com/health/live |
@@ -293,7 +294,7 @@ Before using AEGIS in a study involving people or personal information, the depl
 - ensure that analytics are calculated from real, consented records;
 - do not upload confidential or identifiable research data to this public demonstration.
 
-The upgrade branch adds server-side login using PBKDF2 password hashes, signed eight-hour bearer tokens, reviewer read-only enforcement, and an explicit CORS allowlist. These controls are not active on the existing public deployment until this branch is reviewed, configured with secrets, and deployed. The current data layer remains SQLite; managed PostgreSQL, persistent production storage, distributed rate limiting, stronger session lifecycle controls, model-backed retrieval, and end-to-end security testing remain outstanding. Treat the hosted instance as a demonstration only.
+The upgrade branch adds server-side login using PBKDF2 password hashes, signed eight-hour bearer tokens, reviewer read-only enforcement, and an explicit CORS allowlist. It also removes fabricated sample metrics, unverified citations, and untested guardrail pass claims from the application views. These controls are not active on the existing public deployment until this branch is reviewed, configured with secrets, and deployed. The current data layer remains SQLite; managed PostgreSQL, persistent production storage, distributed rate limiting, stronger session lifecycle controls, model-backed retrieval, and end-to-end security testing remain outstanding. Treat the hosted instance as a demonstration only.
 
 ## Version history and development approach
 
