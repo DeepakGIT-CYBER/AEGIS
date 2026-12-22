@@ -280,8 +280,9 @@ export default function AegisResearchWorkbench() {
       setAuthenticated(true);
       setActivityMessage(`Authenticated as ${payload.name || payload.email} (${roleLabel})`);
       await refreshLiveBackendState();
-    } catch {
-      setAuthError("The authentication service could not be reached. Please try again later.");
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Network or browser security error";
+      setAuthError(`Cannot reach the AEGIS API at ${API_BASE}. Check that the matching backend is running and that its CORS allow-list includes this page's address. Details: ${reason}`);
     }
   }
 
