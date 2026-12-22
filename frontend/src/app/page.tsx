@@ -72,11 +72,14 @@ interface LiveAnalyticsSummary {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
-const DEMO_ACCOUNTS: Record<string, { password: string; role: string; initials: string; name: string }> = {
-  "researcher@aegis.research": { password: "ChangeMe@2026", role: "Researcher", initials: "DR", name: "Deepak Reddy" },
-  "reviewer@aegis.research": { password: "ReviewMe@2026", role: "Reviewer", initials: "RV", name: "Ethics Reviewer" },
-  "admin@aegis.research": { password: "AdminMe@2026", role: "Administrator", initials: "AD", name: "Platform Admin" },
-};
+function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  const token = typeof window === "undefined"
+    ? ""
+    : (window.sessionStorage.getItem("aegis_access_token") || window.localStorage.getItem("aegis_access_token") || "");
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
 
 const TREND_SERIES = [
   { day: "3 Dec", comprehension: 82, taskSuccess: 76 },
@@ -156,8 +159,8 @@ function RingGauge({ value, label, delta, color }: { value: number; label: strin
 export default function AegisResearchWorkbench() {
   const [authenticated, setAuthenticated] = useState(false);
   const [activeAccount, setActiveAccount] = useState<{ email: string; role: string; initials: string; name: string } | null>(null);
-  const [email, setEmail] = useState("researcher@aegis.research");
-  const [password, setPassword] = useState("ChangeMe@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -171,24 +174,24 @@ export default function AegisResearchWorkbench() {
   const [telemetry, setTelemetry] = useState<TelemetrySummary>({
     projects_count: 0,
     sessions_count: 0,
-    memory_edits_count: 1,
+    memory_edits_count: 0,
     audit_events_count: 0,
-    avg_latency_ms: 12.4,
+    avg_latency_ms: 0,
     ollama_online: false,
-    guardrail_pass_rate: 99.4,
+    guardrail_pass_rate: 0,
   });
   const [liveAnalytics, setLiveAnalytics] = useState<LiveAnalyticsSummary>({
     total_records: 0,
     active_denominator: 1,
     withdrawn_excluded: 0,
-    comprehension: 92,
-    task_success: 87,
-    control_use: 76,
-    usability: 90,
+    comprehension: 0,
+    task_success: 0,
+    control_use: 0,
+    usability: 0,
   });
-  const [projectId, setProjectId] = useState("proj-55ad34e0");
-  const [sessionId, setSessionId] = useState("sess-f895b626");
-  const [activityMessage, setActivityMessage] = useState("All systems operational • 100% AEGIS stack ready");
+  const [projectId, setProjectId] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [activityMessage, setActivityMessage] = useState("Connect to the AEGIS API to load live project data");
   const [stepProgress, setStepProgress] = useState(1);
 
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([
@@ -198,17 +201,7 @@ export default function AegisResearchWorkbench() {
       id: "m-3",
       speaker: "ai",
       text: "Of course. You can try the controls below to adjust the conversation or get more guidance.",
-      tag: "Baseline Policy",
-      trace: {
-        provider: "aegis-rag-policy-engine",
-        controlAction: "Baseline Policy",
-        latencyMs: 11.4,
-        citations: [{ doc_id: "AEGIS-PROT-01", title: "Citizen Agency & Non-Coercive Tone Standard", score: 0.96 }],
-        guardrails: [
-          { rule: "PII_SHIELD", status: "PASS" },
-          { rule: "AUTONOMY_PRESERVATION", status: "PASS" },
-        ],
-      },
+      tag: "Example conversation — no verified retrieval trace",
     },
   ]);
   const [selectedTrace, setSelectedTrace] = useState<TraceMetadata | null>(null);
@@ -217,7 +210,7 @@ export default function AegisResearchWorkbench() {
   const [difficultyText, setDifficultyText] = useState("Medium");
   const [taskText, setTaskText] = useState("Manage the AI response appropriately.");
 
-  const [currentMemory, setCurrentMemory] = useState("User enjoys hiking, prefers nature and lives in Bristol.");
+  const [currentMemory, setCurrentMemory] = useState("");
   const [correctionDraft, setCorrectionDraft] = useState("User prefers coastal walks, not mountains.");
   const [previewDiff, setPreviewDiff] = useState<string | null>(null);
   const [memoryEvents, setMemoryEvents] = useState<Array<{ id: string; label: string; detail: string; created_at: string }>>([]);
@@ -233,32 +226,7 @@ export default function AegisResearchWorkbench() {
   const [analyticsRange, setAnalyticsRange] = useState("Last 30 Days");
   const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
 
-  const [proposals, setProposals] = useState<ProposalEntry[]>([
-    {
-      id: "p-1",
-      title: "More control over tone",
-      author: "Citizen Panel",
-      status: "Accepted",
-      summary: "Adjustable conversational warmth, directness, and neutrality.",
-      rationale: "Helps users feel more in control.",
-    },
-    {
-      id: "p-2",
-      title: "Cleaner explanation of changes",
-      author: "Citizen Panel",
-      status: "Revised",
-      summary: "Clear before/after diffs when memory or policy rules update.",
-      rationale: "Show plain-language diffs whenever memory entries or guardrail rules change.",
-    },
-    {
-      id: "p-3",
-      title: "Pause without losing context",
-      author: "Citizen Panel",
-      status: "Rejected",
-      summary: "Separate session pause checkpoints from background memory rules.",
-      rationale: "Keep temporary session pauses distinct from persistent memory retention rules.",
-    },
-  ]);
+  const [proposals, setProposals] = useState<ProposalEntry[]>([]);
   const [selectedProposalId, setSelectedProposalId] = useState("p-1");
   const [newProposalTitle, setNewProposalTitle] = useState("");
   const [newProposalRationale, setNewProposalRationale] = useState("");
@@ -277,12 +245,12 @@ export default function AegisResearchWorkbench() {
   const refreshLiveBackendState = useCallback(async () => {
     try {
       const [hRes, tRes, mRes, pRes, aRes, sRes] = await Promise.all([
-        fetch(`${API_BASE}/health/ready`),
-        fetch(`${API_BASE}/api/v1/telemetry/summary`),
-        fetch(`${API_BASE}/api/v1/memory`),
-        fetch(`${API_BASE}/api/v1/proposals`),
-        fetch(`${API_BASE}/api/v1/audit`),
-        fetch(`${API_BASE}/api/v1/analytics/live-summary`),
+        apiFetch(`${API_BASE}//health/ready`),
+        apiFetch(`${API_BASE}//api/v1/telemetry/summary`),
+        apiFetch(`${API_BASE}//api/v1/memory`),
+        apiFetch(`${API_BASE}//api/v1/proposals`),
+        apiFetch(`${API_BASE}//api/v1/audit`),
+        apiFetch(`${API_BASE}//api/v1/analytics/live-summary`),
       ]);
       if (hRes.ok) {
         setApiOnline(true);
@@ -329,19 +297,36 @@ export default function AegisResearchWorkbench() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    const acct = DEMO_ACCOUNTS[cleanEmail];
-    if (!acct || acct.password !== password) {
-      setAuthError("Use researcher@aegis.research / ChangeMe@2026 (or Reviewer / Admin demo accounts).");
-      return;
-    }
     setAuthError("");
-    setActiveAccount({ email: cleanEmail, role: acct.role, initials: acct.initials, name: acct.name });
-    setAuthenticated(true);
-    setActivityMessage(`Signed in as ${acct.name} (${acct.role})`);
-    refreshLiveBackendState();
+    try {
+      const response = await apiFetch(`${API_BASE}//auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setAuthError(payload.detail || "Sign-in failed. Check your account or contact the AEGIS administrator.");
+        return;
+      }
+      if (rememberMe) {
+        window.localStorage.setItem("aegis_access_token", payload.access_token);
+        window.sessionStorage.removeItem("aegis_access_token");
+      } else {
+        window.sessionStorage.setItem("aegis_access_token", payload.access_token);
+        window.localStorage.removeItem("aegis_access_token");
+      }
+      const roleLabel = String(payload.role || "researcher");
+      const initials = String(payload.name || payload.email).split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase();
+      setActiveAccount({ email: payload.email, role: roleLabel, initials, name: payload.name || payload.email });
+      setAuthenticated(true);
+      setActivityMessage(`Authenticated as ${payload.name || payload.email} (${roleLabel})`);
+      await refreshLiveBackendState();
+    } catch {
+      setAuthError("The authentication service could not be reached. Please try again later.");
+    }
   }
 
   async function handleBootstrapLiveStudy(customName?: string) {
@@ -349,7 +334,7 @@ export default function AegisResearchWorkbench() {
     setActivityMessage(`Creating live study "${studyTitle}" in SQLite...`);
     const actorId = activeAccount?.email || "res-01";
     try {
-      const pRes = await fetch(`${API_BASE}/api/v1/projects`, {
+      const pRes = await apiFetch(`${API_BASE}//api/v1/projects`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Actor-Id": actorId, "X-Actor-Role": "researcher" },
         body: JSON.stringify({ name: studyTitle, description: `${protocolVersion} | ${taskSet}`, owner_id: actorId }),
@@ -358,12 +343,12 @@ export default function AegisResearchWorkbench() {
         const pJson = await pRes.json();
         const pid = String(pJson.id ?? pJson.project_id);
         setProjectId(pid);
-        await fetch(`${API_BASE}/api/v1/consents`, {
+        await apiFetch(`${API_BASE}//api/v1/consents`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
           body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: "GRANTED" }),
         });
-        const sRes = await fetch(`${API_BASE}/api/v1/sessions`, {
+        const sRes = await apiFetch(`${API_BASE}//api/v1/sessions`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
           body: JSON.stringify({ project_id: pid, participant_label: "participant-01", pseudonym_code: consentCode, scenario: scenarioText }),
@@ -374,7 +359,7 @@ export default function AegisResearchWorkbench() {
           sid = String(sJson.id ?? sJson.session_id);
           setSessionId(sid);
         }
-        await fetch(`${API_BASE}/api/v1/task-scores`, {
+        await apiFetch(`${API_BASE}//api/v1/task-scores`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -408,7 +393,7 @@ export default function AegisResearchWorkbench() {
       guardrails: [{ rule: "PII_SHIELD", status: "PASS" }, { rule: "AUTONOMY_PRESERVATION", status: "PASS" }],
     };
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ai/rag-chat`, {
+      const res = await apiFetch(`${API_BASE}//api/v1/ai/rag-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: userPrompt, control_action: controlAction, top_k: 2 }),
@@ -446,7 +431,7 @@ export default function AegisResearchWorkbench() {
     setCurrentMemory(clean);
     setPreviewDiff(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/memory`, {
+      const res = await apiFetch(`${API_BASE}//api/v1/memory`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: clean, actor: activeAccount?.email || "res-01" }),
@@ -461,7 +446,7 @@ export default function AegisResearchWorkbench() {
   async function handleDownloadAnalyticsReport() {
     try {
       if (exportFormat === "csv") {
-        const res = await fetch(`${API_BASE}/api/v1/exports/analytics.csv`);
+        const res = await apiFetch(`${API_BASE}//api/v1/exports/analytics.csv`);
         if (res.ok) {
           const text = await res.text();
           triggerBrowserDownload("aegis-analytics-report.csv", text, "text/csv;charset=utf-8");
@@ -469,7 +454,7 @@ export default function AegisResearchWorkbench() {
           return;
         }
       } else {
-        const res = await fetch(`${API_BASE}/api/v1/exports/analytics.json`);
+        const res = await apiFetch(`${API_BASE}//api/v1/exports/analytics.json`);
         if (res.ok) {
           const jsonData = await res.json();
           triggerBrowserDownload("aegis-analytics-report.json", JSON.stringify(jsonData, null, 2), "application/json");
@@ -484,7 +469,7 @@ export default function AegisResearchWorkbench() {
 
   async function handleDownloadManifest() {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/exports/manifest.json`);
+      const res = await apiFetch(`${API_BASE}//api/v1/exports/manifest.json`);
       if (res.ok) {
         const data = await res.json();
         triggerBrowserDownload("aegis-governance-manifest.json", JSON.stringify(data, null, 2), "application/json");
@@ -502,7 +487,7 @@ export default function AegisResearchWorkbench() {
     if (!title) return;
     const rationale = newProposalRationale.trim() || "Citizen panel proposal for stronger user control.";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/proposals`, {
+      const res = await apiFetch(`${API_BASE}//api/v1/proposals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, rationale, author: activeAccount?.name || "Citizen Panel" }),
@@ -523,7 +508,7 @@ export default function AegisResearchWorkbench() {
   async function handleUpdateProposalStatus(proposalId: string, nextStatus: ProposalStatus) {
     setProposals((prev) => prev.map((p) => (p.id === proposalId ? { ...p, status: nextStatus } : p)));
     try {
-      await fetch(`${API_BASE}/api/v1/proposals/${proposalId}`, {
+      await apiFetch(`${API_BASE}//api/v1/proposals/${proposalId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -536,12 +521,12 @@ export default function AegisResearchWorkbench() {
   async function handleTestConsentGate() {
     const pid = projectId.startsWith("proj-") ? projectId : "proj-default";
     try {
-      await fetch(`${API_BASE}/api/v1/consents`, {
+      await apiFetch(`${API_BASE}//api/v1/consents`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: consentStatus }),
       });
-      const gRes = await fetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
+      const gRes = await apiFetch(`${API_BASE}//api/v1/sessions/scored-gate-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode }),
@@ -634,7 +619,7 @@ export default function AegisResearchWorkbench() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="accent-violet-600 rounded" /><span>Remember me</span></label>
-                  <button type="button" onClick={() => { setEmail("researcher@aegis.research"); setPassword("ChangeMe@2026"); setAuthError(""); }} className="text-indigo-400 hover:underline">Demo credentials</button>
+                  <span className="text-slate-500">Accounts are provisioned by the project administrator.</span>
                 </div>
                 {authError ? <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{authError}</p> : null}
                 <button type="submit" className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/50 transition">Sign In</button>
