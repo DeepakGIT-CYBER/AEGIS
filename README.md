@@ -141,94 +141,69 @@ The current API uses SQLite. `AEGIS_DB_PATH` can point to a mounted persistent d
 
 ## Run AEGIS locally
 
-You can run the project from **Visual Studio Code** or a terminal. You need Git, Python 3.11 or later, and Node.js compatible with the Next.js version in `frontend/package.json`.
+Use the **upgrade branch** for the current v3.0 hardening work. The default `master` branch is still the previous deployed baseline.
 
-### 1. Get the source code
+### Windows 10/11 and VS Code
 
-Open a terminal:
+Requirements: Git, Python 3.11+, Node.js 22+, npm, and Visual Studio Code.
 
-```bash
-git clone https://github.com/DeepakGIT-CYBER/AEGIS.git
-cd AEGIS
+1. Open PowerShell and clone the upgrade branch:
+
+```powershell
+git clone --single-branch --branch aegis-v3.1-upgrade https://github.com/DeepakGIT-CYBER/AEGIS.git D:\AEGIS
+cd D:\AEGIS
 code .
 ```
 
-If the `code` command is not installed, open Visual Studio Code and choose **File → Open Folder**, then select the cloned `AEGIS` directory.
-
-### 2. Provision a local administrator and start the backend
-
-**Windows PowerShell**
+2. Install backend dependencies:
 
 ```powershell
-cd backend
+cd D:\AEGIS\backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-$env:PYTHONPATH = (Get-Location).Path
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+python -m pip install -r requirements.txt
+cd ..
 ```
 
-**macOS / Linux**
-
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-export PYTHONPATH="$PWD"
-uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-The API should be available at:
-
-- API root: http://127.0.0.1:8000/
-- Swagger UI: http://127.0.0.1:8000/docs
-- Liveness: http://127.0.0.1:8000/health/live
-- Readiness: http://127.0.0.1:8000/health/ready
-
-Keep this backend terminal running.
-
-### 3. Start the frontend
-
-Open a **second terminal** in VS Code.
-
-**Windows PowerShell**
+3. Install frontend dependencies:
 
 ```powershell
-cd frontend
-npm install
-$env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:8000"
-npm run dev
+cd D:\AEGIS\frontend
+npm ci
+cd ..
 ```
 
-**macOS / Linux**
+4. Provision the first local administrator once. Replace the email and display name with your own values. The password prompts are hidden; never share the password or `backend\.env`.
 
-```bash
-cd frontend
-npm install
-NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000" npm run dev
+```powershell
+python backend\scripts\bootstrap_security.py --email you@example.com --name "Project Administrator" --role admin
 ```
 
-Open http://localhost:3000 in your browser.
+5. Start AEGIS using the checked startup script:
 
-For a production build, run these commands from the `frontend` directory:
-
-```bash
-npm run build
-npm run start
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\scripts\start-aegis-local.ps1
 ```
 
-### 4. Run available backend checks
+The script runs backend compilation and tests, frontend lint/type-check/production build, selects available local ports without terminating unknown processes, updates the local CORS allow-list, verifies that the backend exposes `/auth/login`, verifies the browser-origin preflight, and then starts both services. It writes diagnostic logs under `logs\` and keeps a backup of the local environment file under the current Windows user's LocalAppData AEGIS backup folder.
 
-From the `backend` directory, with the virtual environment activated:
+Use the exact URLs printed by the script. The default ports are 8000 (API) and 3000 (web), but the script may select another free port if those are occupied.
+
+### macOS / Linux
+
+The PowerShell startup helper is Windows-specific. For other systems, create a Python virtual environment in `backend`, install `backend/requirements.txt`, install frontend dependencies with `npm ci`, provision an administrator with `backend/scripts/bootstrap_security.py`, then start Uvicorn and Next.js in separate terminals. Set `AEGIS_CORS_ORIGINS` to the exact browser origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend.
+
+### Manual checks
+
+Backend (from `backend`, with its virtual environment active):
 
 ```bash
+python -m compileall -q app
 python -m pytest -q
 ```
 
-From the `frontend` directory:
+Frontend (from `frontend`):
 
 ```bash
 npx tsc --noEmit
@@ -236,41 +211,13 @@ npm run lint
 npm run build
 ```
 
-A passing build confirms that the relevant build step completed; it does not prove security, research validity, or correctness of every user workflow.
+A passing test suite and production build verify only the checks they execute; they do not establish production security, research validity, or correctness of every participant workflow.
 
 ## Configuration
 
-The frontend reads the API base URL from:
+The frontend reads the API base URL from `NEXT_PUBLIC_API_BASE_URL`. The backend uses `AEGIS_CORS_ORIGINS`, `AEGIS_AUTH_SECRET`, `AEGIS_USERS_JSON`, and `AEGIS_DB_PATH`, plus optional `OLLAMA_BASE_URL` and `OLLAMA_MODEL`.
 
-```text
-NEXT_PUBLIC_API_BASE_URL
-```
-
-For local development, set it to `http://127.0.0.1:8000`. The deployed frontend is configured to call the hosted backend.
-
-The backend supports configuration for the database path and Ollama connection through environment variables, including:
-
-- `AEGIS_DB_PATH`
-- `OLLAMA_BASE_URL`
-- `OLLAMA_MODEL`
-
-Do not commit API keys, passwords, private participant records, database files, or other secrets. Use the hosting provider's environment-variable settings for deployment secrets.
-
-## One-command verification (Windows)
-
-After cloning the upgrade branch, run this from the repository root in PowerShell:
-
-```powershell
-.\\scripts\\verify-aegis.ps1
-```
-
-To run the checks and then launch both local development servers:
-
-```powershell
-.\\scripts\\verify-aegis.ps1 -StartLocal
-```
-
-The script installs declared dependencies, runs backend tests and syntax checks, runs the frontend type-check, lint, and production build, and retries dependency installation once after a failed test/type-check. It does **not** rewrite application logic automatically: blindly changing code after an error can introduce security and data-integrity defects. Review any remaining failure output before merging.
+Do not commit API keys, passwords, `backend/.env`, database files, participant records, or other secrets. Use the hosting provider's secret environment-variable settings for deployments.
 
 ## Research integrity and responsible use
 
