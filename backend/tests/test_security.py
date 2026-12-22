@@ -62,3 +62,57 @@ def test_signed_token_rejects_tampering_and_expired_tokens(monkeypatch):
     assert claims and claims["sub"] == user["email"]
     body, signature = token.split(".", 1)
     assert verify_token(body + "." + signature[:-1] + ("A" if signature[-1] != "A" else "B")) is None
+
+
+def test_successful_registration_always_assigns_reviewer_role(monkeypatch):
+    from app import security
+
+    monkeypatch.delenv("AEGIS_USERS_JSON", raising=False)
+    monkeypatch.setattr(
+        security,
+        "_supabase_auth",
+        lambda path, payload: {
+            "user": {
+                "email": payload["email"],
+                "user_metadata": {"full_name": payload["data"]["full_name"], "role": "admin"},
+            },
+            "session": None,
+        },
+    )
+    user = register_user("EVALUATOR@example.test", "long-enough-password", "Test Evaluator")
+    assert user == {
+        "email": "evaluator@example.test",
+        "name": "Test Evaluator",
+        "role": "reviewer",
+        "confirmed": False,
+    }
+
+
+def test_registration_handles_empty_supabase_response(monkeypatch):
+    from app import security
+
+    monkeypatch.delenv("AEGIS_USERS_JSON", raising=False)
+    monkeypatch.setattr(security, "_supabase_auth", lambda path, payload: None)
+    with __import__("pytest").raises(ValueError, match="Unable to create this account"):
+        register_user("evaluator@example.test", "long-enough-password", "Evaluator")
+
+
+def test_supabase_login_always_assigns_reviewer_role(monkeypatch):
+    from app import security
+
+    monkeypatch.delenv("AEGIS_USERS_JSON", raising=False)
+    monkeypatch.setattr(
+        security,
+        "_supabase_auth",
+        lambda path, payload: {
+            "user": {
+                "email": payload["email"],
+                "user_metadata": {"full_name": "Test Evaluator", "role": "admin"},
+            }
+        },
+    )
+    assert authenticate("EVALUATOR@example.test", "long-enough-password") == {
+        "email": "evaluator@example.test",
+        "role": "reviewer",
+        "name": "Test Evaluator",
+    }
