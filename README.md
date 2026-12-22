@@ -39,6 +39,8 @@ AEGIS is intended to support prototyping, research-method development, and contr
 
 The hosted services use Render's free plan. Initial page loads may take time after inactivity. Availability and the current deployed commit should be checked before relying on the hosted demonstration.
 
+> **Which README are visitors seeing?** This documentation is on the `aegis-v3.1-upgrade` development branch. GitHub's repository homepage displays the README from the default `master` branch until the pull request is reviewed and merged. The upgrade is not deployed just because its branch or pull request exists. To read this version from any phone or computer, open the branch-specific [README link](https://github.com/DeepakGIT-CYBER/AEGIS/blob/aegis-v3.1-upgrade/README.md).
+
 ## What the platform contains
 
 The current interface is organised into the following work areas:
@@ -183,7 +185,7 @@ Use the exact URLs printed by the script. The default ports are 8000 (API) and 3
 
 ### macOS / Linux
 
-The one-command repair/start helper is Windows PowerShell-specific. On macOS or Linux, create a Python virtual environment in `backend`, install `backend/requirements.txt`, install frontend dependencies with `npm ci`, provision an administrator with `backend/scripts/bootstrap_security.py`, then start Uvicorn and Next.js in separate terminals. Set `AEGIS_CORS_ORIGINS` to the exact frontend origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend. Set `AEGIS_CORS_ORIGINS` to the exact browser origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend.
+The one-command repair/start helper is Windows PowerShell-specific. On macOS or Linux, create a Python virtual environment in `backend`, install `backend/requirements.txt`, install frontend dependencies with `npm ci`, provision an administrator with `backend/scripts/bootstrap_security.py`, then start Uvicorn and Next.js in separate terminals. Set `AEGIS_CORS_ORIGINS` to the exact browser origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend.
 
 ### Manual checks
 
