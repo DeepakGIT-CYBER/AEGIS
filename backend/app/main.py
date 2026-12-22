@@ -182,7 +182,17 @@ def query_ollama(prompt: str) -> Optional[str]:
 
 @app.get("/")
 def root() -> Dict[str, str]:
-    return {"service": "AEGIS Enterprise Research API", "status": "ok", "ui": "http://127.0.0.1:3000", "docs": "/docs"}
+    return {
+        "service": "AEGIS Enterprise Research API",
+        "project": "AEGIS — Citizen-Centred AI Research & Evaluation Platform",
+        "status": "ok",
+        "creator": "Deepak Reddy",
+        "developer": "https://github.com/DeepakGIT-CYBER",
+        "source_code": "https://github.com/DeepakGIT-CYBER/AEGIS",
+        "frontend": "https://aegis-web-ienf.onrender.com",
+        "docs": "https://aegis-api-yxtu.onrender.com/docs",
+        "health": "https://aegis-api-yxtu.onrender.com/health/ready",
+    }
 
 @app.get("/health/live")
 def health_live() -> Dict[str, str]:
