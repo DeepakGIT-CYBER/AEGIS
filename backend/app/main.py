@@ -732,7 +732,9 @@ def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Head
             "task_success": payload.task_success,
             "control_use": payload.control_use,
             "usability": payload.usability,
-            "withdrawn": payload.withdrawn,
+            "withdrawn": withdrawn,
+            "completion_status": completion,
+            "total_score": total_score,
             "created_at": now_iso,
         }
     finally:
