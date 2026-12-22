@@ -1,7 +1,8 @@
 from fastapi.testclient import TestClient
 from app.main import app
+from app.tests.auth_helpers import auth_headers
 
-client = TestClient(app)
+client = TestClient(app, headers=auth_headers())
 
 def test_health_and_flow():
     assert client.get("/health/live").status_code == 200
