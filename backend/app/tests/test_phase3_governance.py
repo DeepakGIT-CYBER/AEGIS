@@ -34,6 +34,12 @@ def test_consent_gates_scored_task_and_records_events():
     assert res_proj.status_code == 201
     project_id = res_proj.json()["id"]
 
+    session_without_consent = client.post(
+        "/api/v1/sessions",
+        json={"project_id": project_id, "pseudonym_code": "PS-101"},
+    )
+    assert session_without_consent.status_code == 403
+
     res_blocked = client.post(
         "/api/v1/sessions/scored-gate-check",
         json={"pseudonym_code": "PS-101", "project_id": project_id},
