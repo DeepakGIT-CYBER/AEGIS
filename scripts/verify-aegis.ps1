@@ -1,55 +1,65 @@
 param(
   [switch]$StartLocal
 )
+
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 $Backend = Join-Path $Root "backend"
 $Frontend = Join-Path $Root "frontend"
 $Venv = Join-Path $Backend ".venv"
 
-Write-Host "AEGIS 3.0 verification — $Root" -ForegroundColor Cyan
-if (-not (Test-Path $Venv)) { py -3 -m venv $Venv }
+Write-Host "AEGIS 3.0 verification" -ForegroundColor Cyan
+Write-Host ("Repository: " + $Root)
+
+if (-not (Test-Path $Venv)) {
+  py -3 -m venv $Venv
+  if ($LASTEXITCODE -ne 0) { throw "Python virtual environment creation failed." }
+}
+
 $Python = Join-Path $Venv "Scripts\python.exe"
 $Pip = Join-Path $Venv "Scripts\pip.exe"
+if (-not (Test-Path $Python)) { throw "Python was not found in the backend virtual environment." }
 
 Push-Location $Backend
 try {
   & $Pip install --upgrade pip
+  if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
   & $Pip install -r requirements.txt
-  Write-Host "Running backend tests..." -ForegroundColor Cyan
-  & $Python -m pytest -q
-  if ($LASTEXITCODE -ne 0) {
-    Write-Warning "Backend tests failed. Reinstalling declared dependencies and retrying once."
-    & $Pip install --force-reinstall -r requirements.txt
-    & $Python -m pytest -q
-    if ($LASTEXITCODE -ne 0) { throw "Backend tests still fail. Review pytest output; source code was not blindly rewritten." }
-  }
+  if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
   & $Python -m compileall -q app
-  if ($LASTEXITCODE -ne 0) { throw "Backend syntax compilation failed." }
+  if ($LASTEXITCODE -ne 0) { throw "Backend Python compilation failed." }
+  & $Python -m pytest -q
+  if ($LASTEXITCODE -ne 0) { throw "Backend tests failed. Review the pytest output; source code was not blindly rewritten." }
 }
-finally { Pop-Location }
+finally {
+  Pop-Location
+}
 
 Push-Location $Frontend
 try {
-  if (Test-Path (Join-Path $Frontend "package-lock.json")) { npm ci } else { npm install }
-  if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
-  Write-Host "Running frontend type-check..." -ForegroundColor Cyan
-  npx tsc --noEmit
-  if ($LASTEXITCODE -ne 0) {
-    Write-Warning "Type-check failed. Reinstalling locked dependencies and retrying once."
-    if (Test-Path (Join-Path $Frontend "package-lock.json")) { npm ci } else { npm install }
-    npx tsc --noEmit
-    if ($LASTEXITCODE -ne 0) { throw "Frontend type-check still fails. Review compiler output." }
+  if (Test-Path (Join-Path $Frontend "package-lock.json")) {
+    npm ci
+  } else {
+    npm install
   }
+  if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
+
+  npx tsc --noEmit
+  if ($LASTEXITCODE -ne 0) { throw "Frontend TypeScript check failed." }
+
   npm run lint
-  if ($LASTEXITCODE -ne 0) { throw "ESLint failed. Review lint output." }
+  if ($LASTEXITCODE -ne 0) { throw "Frontend lint failed." }
+
   $env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:8000"
   npm run build
-  if ($LASTEXITCODE -ne 0) { throw "Next.js production build failed." }
+  if ($LASTEXITCODE -ne 0) { throw "Frontend production build failed." }
 }
-finally { Pop-Location }
+finally {
+  Pop-Location
+}
 
-Write-Host "All configured checks passed." -ForegroundColor Green
+Write-Host "All configured local checks passed." -ForegroundColor Green
+
 if ($StartLocal) {
   $EnvFile = Join-Path $Backend ".env"
   if (-not (Test-Path $EnvFile)) {
@@ -57,18 +67,13 @@ if ($StartLocal) {
     $AdminName = Read-Host "Administrator display name"
     $Bootstrap = Join-Path $Backend "scripts\bootstrap_security.py"
     & $Python $Bootstrap --email $AdminEmail --name $AdminName --role admin
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $EnvFile)) {
-      throw "Local security provisioning failed. No server was started."
-    }
+    if ($LASTEXITCODE -ne 0) { throw "Administrator provisioning failed." }
+    if (-not (Test-Path $EnvFile)) { throw "The backend .env file was not created." }
   }
-  Write-Host "Starting backend and frontend in separate PowerShell windows..."
-  $BackendLiteral = $Backend.Replace("'", "''")
-  $FrontendLiteral = $Frontend.Replace("'", "''")
-  $BackendCommand = 'Set-Location -LiteralPath "' + $BackendLiteral + '"; $env:PYTHONPATH=(Get-Location).Path; & "' + $Venv + '\Scripts\python.exe" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000'
-  $FrontendCommand = 'Set-Location -LiteralPath "' + $FrontendLiteral + '"; $env:NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000"; npm run dev'
-  $BackendEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($BackendCommand))
-  $FrontendEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($FrontendCommand))
-  Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-EncodedCommand", $BackendEncoded)
-  Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-EncodedCommand", $FrontendEncoded)
-  Write-Host "Open http://localhost:3000 and sign in with the administrator account you provisioned." -ForegroundColor Green
+
+  $env:PYTHONPATH = $Backend
+  $env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:8000"
+  Start-Process -FilePath $Python -ArgumentList @("-m", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", "8000") -WorkingDirectory $Backend
+  Start-Process -FilePath "npm.cmd" -ArgumentList @("run", "dev") -WorkingDirectory $Frontend
+  Write-Host "Local servers launched. Open http://localhost:3000." -ForegroundColor Green
 }
