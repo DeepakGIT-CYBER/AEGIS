@@ -147,7 +147,7 @@ Use the **upgrade branch** for the current v3.0 hardening work. The default `mas
 
 Requirements: Git, Python 3.11+, Node.js 22+, npm, and Visual Studio Code.
 
-1. Open PowerShell and clone the upgrade branch:
+1. Open PowerShell. **If you are creating a fresh copy**, clone into a folder that does not already exist:
 
 ```powershell
 git clone --single-branch --branch aegis-v3.1-upgrade https://github.com/DeepakGIT-CYBER/AEGIS.git D:\AEGIS
@@ -155,44 +155,35 @@ cd D:\AEGIS
 code .
 ```
 
-2. Install backend dependencies:
+If `D:\AEGIS` already exists, **do not run git clone again**. Open that existing folder in VS Code, then update it safely:
 
 ```powershell
-cd D:\AEGIS\backend
-py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-cd ..
+cd D:\AEGIS
+git status
+git fetch origin
+git switch aegis-v3.1-upgrade
+git pull --ff-only origin aegis-v3.1-upgrade
+code .
 ```
 
-3. Install frontend dependencies:
+If the branch is not yet present locally, use `git switch --track -c aegis-v3.1-upgrade origin/aegis-v3.1-upgrade` instead of the `git switch` line above. If `git status` shows work you need to keep, commit or back it up before switching branches.
 
-```powershell
-cd D:\AEGIS\frontend
-npm ci
-cd ..
-```
-
-4. Provision the first local administrator once. Replace the email and display name with your own values. The password prompts are hidden; never share the password or `backend\.env`.
-
-```powershell
-python backend\scripts\bootstrap_security.py --email you@example.com --name "Project Administrator" --role admin
-```
-
-5. Start AEGIS using the checked startup script:
+2. **Run the one-command local setup and launch helper** from the repository root:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-.\scripts\start-aegis-local.ps1
+.\scripts\repair-and-start.ps1
 ```
 
-The script runs backend compilation and tests, frontend lint/type-check/production build, selects available local ports without terminating unknown processes, updates the local CORS allow-list, verifies that the backend exposes `/auth/login`, verifies the browser-origin preflight, and then starts both services. It writes diagnostic logs under `logs\` and keeps a backup of the local environment file under the current Windows user's LocalAppData AEGIS backup folder.
+The helper creates the Python virtual environment if needed, installs backend requirements, installs the exact frontend dependencies from `package-lock.json`, and securely prompts you to provision the first administrator if `backend\.env` does not exist. It never prints your password or writes secrets into Git. It then invokes the verification/startup script.
 
-Use the exact URLs printed by the script. The default ports are 8000 (API) and 3000 (web), but the script may select another free port if those are occupied.
+The verification/startup script runs backend compilation and tests, frontend lint, TypeScript checks and a production build. It chooses free local ports without terminating unknown processes, backs up the local environment file outside the repository, updates the local CORS allow-list, verifies that the backend exposes `/auth/login`, checks the browser-origin preflight, and starts both services only after the checks pass. Logs are written under `logs\`.
+
+Use the exact URLs printed by the script. The default ports are 8000 (API) and 3000 (web), but another free port may be selected if either default is occupied. If a code or test check fails, the helper stops and prints the failure; it does **not** blindly rewrite source code, because automatic unreviewed code mutation could damage the project.
 
 ### macOS / Linux
 
-The PowerShell startup helper is Windows-specific. For other systems, create a Python virtual environment in `backend`, install `backend/requirements.txt`, install frontend dependencies with `npm ci`, provision an administrator with `backend/scripts/bootstrap_security.py`, then start Uvicorn and Next.js in separate terminals. Set `AEGIS_CORS_ORIGINS` to the exact browser origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend.
+The one-command repair/start helper is Windows PowerShell-specific. On macOS or Linux, create a Python virtual environment in `backend`, install `backend/requirements.txt`, install frontend dependencies with `npm ci`, provision an administrator with `backend/scripts/bootstrap_security.py`, then start Uvicorn and Next.js in separate terminals. Set `AEGIS_CORS_ORIGINS` to the exact frontend origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend. Set `AEGIS_CORS_ORIGINS` to the exact browser origin and `NEXT_PUBLIC_API_BASE_URL` to the API URL before starting the frontend.
 
 ### Manual checks
 
