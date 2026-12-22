@@ -274,7 +274,7 @@ def create_project(data: ProjectCreate, x_actor_id: Optional[str] = Header(defau
     label = (data.name or data.title or "AEGIS Study").strip()
     pid = f"proj-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
-    owner = data.owner_id or actor
+    owner = actor
     with get_conn() as conn:
         conn.execute("INSERT INTO projects (id, name, title, description, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", (pid, label, label, data.description, owner, ts))
         record_event(conn, actor, "project", f"Created project {pid}: {label}", 2.0)
@@ -484,7 +484,7 @@ def get_memory() -> Dict[str, Any]:
     return {"content": state["content"] if state else "", "updated_at": state["updated_at"] if state else now_iso(), "events": [dict(e) for e in events]}
 
 @app.post("/api/v1/memory")
-def update_memory(data: MemoryUpdate) -> Dict[str, Any]:
+def update_memory(data: MemoryUpdate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     ts = now_iso()
@@ -492,7 +492,7 @@ def update_memory(data: MemoryUpdate) -> Dict[str, Any]:
     with get_conn() as conn:
         conn.execute("UPDATE memory_state SET content = ?, updated_at = ? WHERE id = \x27default\x27", (data.content.strip(), ts))
         conn.execute("INSERT INTO memory_events (id, label, detail, created_at) VALUES (?, ?, ?, ?)", (f"mem-{uuid.uuid4().hex[:8]}", "Citizen correction applied", data.content.strip(), ts))
-        record_event(conn, data.actor, "memory", f"Memory updated: {data.content.strip()[:80]}", lat)
+        record_event(conn, x_actor_id or "system", "memory", f"Memory updated: {data.content.strip()[:80]}", lat)
         conn.commit()
     return get_memory()
 
@@ -503,26 +503,27 @@ def list_proposals() -> List[Dict[str, Any]]:
         return [dict(r) for r in conn.execute("SELECT * FROM proposals ORDER BY created_at DESC").fetchall()]
 
 @app.post("/api/v1/proposals", status_code=status.HTTP_201_CREATED)
-def create_proposal(data: ProposalCreate) -> Dict[str, Any]:
+def create_proposal(data: ProposalCreate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     pid = f"prop-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
     lat = round((time.perf_counter() - t0) * 1000, 2)
     with get_conn() as conn:
-        conn.execute("INSERT INTO proposals (id, title, author, status, summary, rationale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, data.title.strip(), data.author, "Revised", data.rationale.strip(), data.rationale.strip(), ts))
-        record_event(conn, data.author, "codesign", f"Submitted proposal {pid}: {data.title.strip()}", lat)
+        author = x_actor_id or "unknown"
+        conn.execute("INSERT INTO proposals (id, title, author, status, summary, rationale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, data.title.strip(), author, "Revised", data.rationale.strip(), data.rationale.strip(), ts))
+        record_event(conn, author, "codesign", f"Submitted proposal {pid}: {data.title.strip()}", lat)
         conn.commit()
-    return {"id": pid, "title": data.title.strip(), "author": data.author, "status": "Revised", "summary": data.rationale.strip(), "rationale": data.rationale.strip()}
+    return {"id": pid, "title": data.title.strip(), "author": author, "status": "Revised", "summary": data.rationale.strip(), "rationale": data.rationale.strip()}
 
 @app.patch("/api/v1/proposals/{proposal_id}")
-def update_proposal_status(proposal_id: str, data: ProposalStatusUpdate) -> Dict[str, Any]:
+def update_proposal_status(proposal_id: str, data: ProposalStatusUpdate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     init_db()
     with get_conn() as conn:
         cur = conn.execute("UPDATE proposals SET status = ? WHERE id = ?", (data.status, proposal_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Proposal not found")
-        record_event(conn, "reviewer", "codesign", f"Proposal {proposal_id} set to {data.status}", 3.8)
+        record_event(conn, x_actor_id or "system", "codesign", f"Proposal {proposal_id} set to {data.status}", 3.8)
         conn.commit()
     return {"id": proposal_id, "status": data.status}
 
@@ -686,7 +687,7 @@ def _get_db_conn() -> sqlite3.Connection:
     return conn
 
 @app.post("/api/v1/task-scores", status_code=201)
-def record_task_score(payload: TaskScoreCreate):
+def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Header(default=None)):
     conn = _get_db_conn()
     try:
         row_id = f"ts-{uuid.uuid4().hex[:8]}"
@@ -715,6 +716,7 @@ def record_task_score(payload: TaskScoreCreate):
                 now_iso,
             ),
         )
+        record_event(conn, x_actor_id or "system", "analytics", f"Recorded task score {row_id}", 2.0)
         conn.commit()
         return {
             "id": row_id,
