@@ -17,14 +17,13 @@ if (-not (Test-Path $Venv)) {
 }
 
 $Python = Join-Path $Venv "Scripts\python.exe"
-$Pip = Join-Path $Venv "Scripts\pip.exe"
 if (-not (Test-Path $Python)) { throw "Python was not found in the backend virtual environment." }
 
 Push-Location $Backend
 try {
-  & $Pip install --upgrade pip
-  if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-  & $Pip install -r requirements.txt
+  # Do not self-upgrade pip during project verification. Windows pip.exe launchers
+  # can fail while replacing their own executable; the project does not require it.
+  & $Python -m pip install -r requirements.txt
   if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
   & $Python -m compileall -q app
   if ($LASTEXITCODE -ne 0) { throw "Backend Python compilation failed." }
