@@ -8,6 +8,8 @@ import getpass
 import hashlib
 import json
 import secrets
+from pathlib import Path
+import os
 
 
 def hash_password(password: str, iterations: int = 310_000) -> str:
@@ -22,7 +24,8 @@ def main() -> None:
     parser.add_argument("--email", required=True, help="Account email")
     parser.add_argument("--name", required=True, help="Display name")
     parser.add_argument("--role", choices=("admin", "researcher", "reviewer"), default="admin")
-    parser.add_argument("--cors-origin", default="https://aegis-web-ienf.onrender.com")
+    parser.add_argument("--cors-origin", default="http://localhost:3000")
+    parser.add_argument("--output", default=str(Path(__file__).resolve().parent.parent / ".env"))
     args = parser.parse_args()
 
     password = getpass.getpass("New account password (hidden): ")
@@ -41,8 +44,23 @@ def main() -> None:
     print("AEGIS_USERS_JSON=" + json.dumps(users, separators=(",", ":")))
     print("AEGIS_AUTH_SECRET=" + secrets.token_urlsafe(48))
     print("AEGIS_CORS_ORIGINS=" + args.cors_origin.strip())
-    print("AEGIS_DB_PATH=/var/data/aegis.db  # only when a persistent disk is mounted at /var/data")
-
+    env_values = {
+        "AEGIS_USERS_JSON": json.dumps(users, separators=(",", ":")),
+        "AEGIS_AUTH_SECRET": secrets.token_urlsafe(48),
+        "AEGIS_CORS_ORIGINS": args.cors_origin.strip(),
+        "AEGIS_DB_PATH": "./aegis.db",
+    }
+    output = Path(args.output).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"{key}='{value}'" for key, value in env_values.items()]
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(output, 0o600)
+    except OSError:
+        pass
+    print(f"Local secrets saved to: {output}")
+    print("The file is ignored by Git. Never upload it or paste its contents into source code.")
+    print("For Render, copy the values from this file into the backend service environment settings.")
 
 if __name__ == "__main__":
     main()
