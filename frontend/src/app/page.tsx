@@ -81,13 +81,7 @@ function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
   return fetch(input, { ...init, headers });
 }
 
-const TREND_SERIES = [
-  { day: "3 Dec", comprehension: 82, taskSuccess: 76 },
-  { day: "5 Dec", comprehension: 85, taskSuccess: 80 },
-  { day: "7 Dec", comprehension: 88, taskSuccess: 83 },
-  { day: "9 Dec", comprehension: 90, taskSuccess: 85 },
-  { day: "10 Dec", comprehension: 92, taskSuccess: 87 },
-];
+const TREND_SERIES: Array<{ day: string; comprehension: number; taskSuccess: number }> = [];
 
 const LITERATURE_ITEMS = [
   {
@@ -668,7 +662,7 @@ export default function AegisResearchWorkbench() {
     { label: "Bootstrap Live Study (SQLite)", action: () => { handleBootstrapLiveStudy(); } },
   ].filter((c) => c.label.toLowerCase().includes(cmdFilter.trim().toLowerCase()));
 
-  const activePoint = TREND_SERIES[hoveredPointIdx] ?? TREND_SERIES[4];
+  const activePoint = TREND_SERIES[hoveredPointIdx] ?? null;
   const displayTrace = selectedTrace ?? chatTurns[2]?.trace;
 
   return (
@@ -721,11 +715,11 @@ export default function AegisResearchWorkbench() {
 
           <div className="rounded-xl border border-slate-800 bg-[#0b152c] p-3 text-xs space-y-2">
             <div className="flex items-center justify-between">
-              <span className={apiOnline ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>● {apiOnline ? "SQLite API Live" : "API Offline"}</span>
+              <span className={apiOnline ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>● {apiOnline ? "API Connected" : "API Offline"}</span>
               <span className="text-slate-400">{telemetry.avg_latency_ms}ms</span>
             </div>
             <p className="text-slate-300 line-clamp-2">{activityMessage}</p>
-            <button type="button" onClick={() => setAuthenticated(false)} className="text-violet-400 hover:underline font-medium">Sign out</button>
+            <button type="button" onClick={() => { window.localStorage.removeItem("aegis_access_token"); window.sessionStorage.removeItem("aegis_access_token"); setActiveAccount(null); setAuthenticated(false); }} className="text-violet-400 hover:underline font-medium">Sign out</button>
           </div>
         </aside>
 
@@ -748,14 +742,14 @@ export default function AegisResearchWorkbench() {
                     <p className="mt-1.5 text-xs font-semibold text-emerald-400">● On track • {telemetry.projects_count} DB studies</p>
                   </div>
                   <div className="rounded-xl border border-indigo-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">Participants</p>
-                    <p className="mt-2 text-3xl font-bold text-white">{248 + telemetry.sessions_count}</p>
-                    <p className="mt-1.5 text-xs text-slate-400">(enrolled • {telemetry.sessions_count} live sessions)</p>
+                    <p className="text-xs text-slate-400">Recorded Sessions</p>
+                    <p className="mt-2 text-3xl font-bold text-white">{telemetry.sessions_count}</p>
+                    <p className="mt-1.5 text-xs text-slate-400">Sessions stored in the connected database</p>
                   </div>
                   <div className="rounded-xl border border-emerald-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">System Health</p>
+                    <p className="text-xs text-slate-400">Verified Guardrail Test Rate</p>
                     <p className="mt-2 text-3xl font-bold text-white">{telemetry.guardrail_pass_rate}%</p>
-                    <p className="mt-1.5 text-xs font-semibold text-emerald-400">● Healthy • {telemetry.audit_events_count} audits</p>
+                    <p className="mt-1.5 text-xs text-slate-400">No automated guardrail test results are recorded yet</p>
                   </div>
                   <div className="rounded-xl border border-violet-500/30 bg-[#0b152d] p-5">
                     <p className="text-xs text-slate-400">Next Milestone</p>
@@ -987,7 +981,7 @@ export default function AegisResearchWorkbench() {
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
                       <span className="font-bold text-white">Performance Trend ({analyticsRange})</span>
                       <div className="flex items-center gap-4">
-                        <span>Selected ({activePoint.day}): Comprehension {activePoint.comprehension}% | Task Success {activePoint.taskSuccess}%</span>
+                        <span>{activePoint ? `Selected (${activePoint.day}): Comprehension ${activePoint.comprehension}% | Task Success ${activePoint.taskSuccess}%` : "No recorded study data yet. Trend charts will appear after verified scores are entered."}</span>
                         <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={showTaskSuccessLine} onChange={(e) => setShowTaskSuccessLine(e.target.checked)} className="accent-violet-600" /><span>Task Success</span></label>
                       </div>
                     </div>
