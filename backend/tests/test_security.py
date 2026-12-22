@@ -2,7 +2,7 @@ import base64
 import hashlib
 import json
 
-from app.security import authenticate, issue_token, verify_password, verify_token
+from app.security import authenticate, issue_token, register_user, verify_password, verify_token
 
 
 def _password_hash(password: str) -> str:
@@ -34,6 +34,24 @@ def test_authentication_uses_configured_hashed_password(monkeypatch):
         "name": "Test Researcher",
     }
     assert authenticate("deepak@example.test", "wrong") is None
+
+
+def test_registration_requires_supabase_configuration(monkeypatch):
+    monkeypatch.delenv("AEGIS_SUPABASE_URL", raising=False)
+    monkeypatch.delenv("AEGIS_SUPABASE_ANON_KEY", raising=False)
+    with __import__("pytest").raises(RuntimeError):
+        register_user("evaluator@example.test", "long-enough-password", "Evaluator")
+
+
+def test_registration_validates_email_password_and_name(monkeypatch):
+    monkeypatch.setenv("AEGIS_SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("AEGIS_SUPABASE_ANON_KEY", "public-test-key")
+    with __import__("pytest").raises(ValueError):
+        register_user("not-an-email", "long-enough-password", "Evaluator")
+    with __import__("pytest").raises(ValueError):
+        register_user("evaluator@example.test", "short", "Evaluator")
+    with __import__("pytest").raises(ValueError):
+        register_user("evaluator@example.test", "long-enough-password", "X")
 
 
 def test_signed_token_rejects_tampering_and_expired_tokens(monkeypatch):
