@@ -60,3 +60,24 @@ jobs:
         env:
           NEXT_PUBLIC_API_BASE_URL: https://aegis-api-yxtu.onrender.com
         run: npm run build
+
+  powershell:
+    name: Windows PowerShell script parser
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse local verification script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Join-Path $PWD "scripts/verify-aegis.ps1"),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List
+            throw "PowerShell parser found syntax errors."
+          }
+          Write-Host "PowerShell syntax check passed."
