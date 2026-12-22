@@ -90,7 +90,7 @@ def init_db() -> None:
         conn.commit()
         conn.commit()
 
-def record_event(conn: sqlite3.Connection, actor: str, category: str, detail: str, latency_ms: float = 1.5) -> None:
+def record_event(conn: sqlite3.Connection, actor: str, category: str, detail: str, latency_ms: float = 0.0) -> None:
     conn.execute("INSERT INTO audit_events (id, actor, category, detail, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)", (f"aud-{uuid.uuid4().hex[:8]}", actor, category, detail, latency_ms, now_iso()))
 
 def require_actor(x_actor_id: Optional[str], x_actor_role: Optional[str]) -> tuple[str, str]:
@@ -250,7 +250,7 @@ def telemetry_summary() -> Dict[str, Any]:
         s_count = conn.execute("SELECT COUNT(*) AS c FROM sessions").fetchone()["c"]
         m_count = conn.execute("SELECT COUNT(*) AS c FROM memory_events").fetchone()["c"]
         a_count = conn.execute("SELECT COUNT(*) AS c FROM audit_events").fetchone()["c"]
-        avg_lat = conn.execute("SELECT COALESCE(AVG(latency_ms), 12.4) AS a FROM audit_events").fetchone()["a"]
+        avg_lat = conn.execute("SELECT COALESCE(AVG(NULLIF(latency_ms, 0)), 0.0) AS a FROM audit_events").fetchone()["a"]
     return {
         "projects_count": p_count,
         "sessions_count": s_count,
@@ -281,7 +281,7 @@ def create_project(data: ProjectCreate, x_actor_id: Optional[str] = Header(defau
     owner = actor
     with get_conn() as conn:
         conn.execute("INSERT INTO projects (id, name, title, description, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", (pid, label, label, data.description, owner, ts))
-        record_event(conn, actor, "project", f"Created project {pid}: {label}", 2.0)
+        record_event(conn, actor, "project", f"Created project {pid}: {label}")
         conn.commit()
     code = 200 if x_actor_role is None else 201
     return JSONResponse(status_code=code, content={"id": pid, "project_id": pid, "name": label, "title": label, "owner_id": owner, "created_at": ts})
@@ -298,7 +298,7 @@ def create_consent(data: ConsentCreate, x_actor_id: Optional[str] = Header(defau
         if not project:
             raise HTTPException(status_code=404, detail="Project not found")
         conn.execute("INSERT INTO consents (id, project_id, actor_id, pseudonym_code, consent_version, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (cid, data.project_id, actor_id, data.pseudonym_code, data.consent_version, st, ts))
-        record_event(conn, actor_id, "consent", f"Consent {st} for {data.pseudonym_code} in {data.project_id}", 1.4)
+        record_event(conn, actor_id, "consent", f"Consent {st} for {data.pseudonym_code} in {data.project_id}")
         conn.commit()
     return {"id": cid, "project_id": data.project_id, "pseudonym_code": data.pseudonym_code, "status": st}
 
@@ -309,10 +309,10 @@ def scored_gate_check(req: GateCheckRequest, x_actor_id: Optional[str] = Header(
     with get_conn() as conn:
         row = conn.execute("SELECT status FROM consents WHERE project_id = ? AND pseudonym_code = ? ORDER BY created_at DESC LIMIT 1", (req.project_id, req.pseudonym_code)).fetchone()
         if not row or row["status"] != "GRANTED":
-            record_event(conn, actor_id, "gate", f"Blocked scored gate for {req.pseudonym_code}", 1.1)
+            record_event(conn, actor_id, "gate", f"Blocked scored gate for {req.pseudonym_code}")
             conn.commit()
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Consent not granted for scored task")
-        record_event(conn, actor_id, "gate", f"Allowed scored gate for {req.pseudonym_code}", 1.1)
+        record_event(conn, actor_id, "gate", f"Allowed scored gate for {req.pseudonym_code}")
         conn.commit()
     return {"allowed": True, "project_id": req.project_id, "pseudonym_code": req.pseudonym_code}
 
@@ -337,7 +337,7 @@ def create_session(data: SessionCreate, x_actor_id: Optional[str] = Header(defau
         if not consent or consent["status"] != "GRANTED":
             raise HTTPException(status_code=403, detail="A current GRANTED consent record is required before creating a participant session")
         conn.execute("INSERT INTO sessions (id, project_id, participant_label, pseudonym_code, scenario, state, created_at) VALUES (?, ?, ?, ?, ?, \x27CREATED\x27, ?)", (sid, data.project_id, data.participant_label, data.pseudonym_code, data.scenario, ts))
-        record_event(conn, actor, "session", f"Created session {sid}", 1.8)
+        record_event(conn, actor, "session", f"Created session {sid}")
         conn.commit()
     code = 200 if x_actor_id is None else 201
     return JSONResponse(status_code=code, content={"id": sid, "session_id": sid, "project_id": data.project_id, "pseudonym_code": data.pseudonym_code, "scenario": data.scenario, "state": "CREATED", "created_at": ts})
@@ -375,7 +375,7 @@ def transition_session(session_id: str, req: SessionTransition) -> Dict[str, Any
         if not next_state:
             raise HTTPException(status_code=409, detail=f"Invalid transition {act} from {cur_state}")
         conn.execute("UPDATE sessions SET state = ? WHERE id = ?", (next_state, session_id))
-        record_event(conn, "session-engine", "session", f"Session {session_id}: {cur_state} -> {next_state} ({act})", 1.2)
+        record_event(conn, "session-engine", "session", f"Session {session_id}: {cur_state} -> {next_state} ({act})")
         conn.commit()
     return {"id": session_id, "state": next_state}
 
@@ -536,7 +536,7 @@ def update_proposal_status(proposal_id: str, data: ProposalStatusUpdate, x_actor
         cur = conn.execute("UPDATE proposals SET status = ? WHERE id = ?", (data.status, proposal_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Proposal not found")
-        record_event(conn, x_actor_id or "system", "codesign", f"Proposal {proposal_id} set to {data.status}", 3.8)
+        record_event(conn, x_actor_id or "system", "codesign", f"Proposal {proposal_id} set to {data.status}")
         conn.commit()
     return {"id": proposal_id, "status": data.status}
 
@@ -734,7 +734,7 @@ def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Head
                 1 if withdrawn else 0, now_iso,
             ),
         )
-        record_event(conn, x_actor_id or "system", "analytics", f"Recorded task score {row_id}", 2.0)
+        record_event(conn, x_actor_id or "system", "analytics", f"Recorded task score {row_id}")
         conn.commit()
         return {
             "id": row_id,
