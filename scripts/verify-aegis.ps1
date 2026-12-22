@@ -38,11 +38,11 @@ Push-Location $Frontend
 try {
   # Windows can leave Next.js files locked after an interrupted dev/build process.
   # Stop only Node processes whose command line points into this AEGIS frontend.
-  $FrontendMarker = $Frontend.Replace("\\", "/")
+  $FrontendMarker = $Frontend.Replace('\', '/')
   $AegisNodeProcesses = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
     Where-Object {
       $_.CommandLine -and
-      ($_.CommandLine.Replace("\\", "/").IndexOf($FrontendMarker, [StringComparison]::OrdinalIgnoreCase) -ge 0)
+      ($_.CommandLine.Replace('\', '/').IndexOf($FrontendMarker, [StringComparison]::OrdinalIgnoreCase) -ge 0)
     })
   foreach ($Process in $AegisNodeProcesses) {
     Write-Host ("Stopping stale AEGIS Node process PID " + $Process.ProcessId) -ForegroundColor Yellow
