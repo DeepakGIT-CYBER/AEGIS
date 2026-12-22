@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot))
 
 $ErrorActionPreference = "Stop"
@@ -105,7 +105,7 @@ try {
     throw "Local verification/startup helper reported failure. AEGIS services were not declared ready."
   }
 } catch {
-  Write-Host "AEGIS REPAIR FAILED — no success status is being reported." -ForegroundColor Red
+  Write-Host "AEGIS REPAIR FAILED - no success status is being reported." -ForegroundColor Red
   Write-Host $_.Exception.Message -ForegroundColor Red
   throw
 }
