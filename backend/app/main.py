@@ -323,6 +323,12 @@ def create_session(data: SessionCreate, x_actor_id: Optional[str] = Header(defau
     sid = f"sess-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
     with get_conn() as conn:
+        consent = conn.execute(
+            "SELECT status FROM consents WHERE project_id = ? AND pseudonym_code = ? ORDER BY created_at DESC LIMIT 1",
+            (data.project_id, data.pseudonym_code),
+        ).fetchone()
+        if not consent or consent["status"] != "GRANTED":
+            raise HTTPException(status_code=403, detail="A current GRANTED consent record is required before creating a participant session")
         conn.execute("INSERT INTO sessions (id, project_id, participant_label, pseudonym_code, scenario, state, created_at) VALUES (?, ?, ?, ?, ?, \x27CREATED\x27, ?)", (sid, data.project_id, data.participant_label, data.pseudonym_code, data.scenario, ts))
         record_event(conn, actor, "session", f"Created session {sid}", 1.8)
         conn.commit()
