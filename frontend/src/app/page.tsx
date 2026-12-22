@@ -1062,30 +1062,15 @@ export default function AegisResearchWorkbench() {
               <section className="rounded-xl border border-slate-800 bg-[#0b152d] p-5 space-y-5">
                 <div>
                   <h1 className="text-2xl font-bold text-white">Literature &amp; Evidence Hub</h1>
-                  <p className="text-xs text-slate-400">Find and explore research evidence</p>
+                  <p className="text-xs text-slate-400">A workspace for verified, traceable research sources</p>
                 </div>
-                <div className="flex gap-2">
-                  <input type="text" value={litQuery} onChange={(e) => setLitQuery(e.target.value)} placeholder="Search by keyword, author or topic..." className="flex-1 rounded-lg border border-slate-700 bg-[#070f23] px-3.5 py-2 text-sm text-white outline-none" />
-                  <button type="button" onClick={() => setLitQuery("")} className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white">Search</button>
-                </div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  {[
-                    ["all", "All (124)"],
-                    ["papers", "Key Papers (42)"],
-                    ["reviews", "Reviews (38)"],
-                    ["reports", "Reports (44)"],
-                  ].map(([k, lbl]) => (
-                    <button key={k} type="button" onClick={() => setLitFilter(k as "all" | "papers" | "reviews" | "reports")} className={`rounded-lg px-3 py-1.5 font-semibold ${litFilter === k ? "bg-violet-600 text-white" : "bg-[#070f23] border border-slate-800 text-slate-300"}`}>{lbl}</button>
-                  ))}
-                </div>
-                <div className="rounded-xl border border-slate-800 bg-[#070f23] p-5 space-y-3">
-                  <h2 className="text-lg font-bold text-white">{activeLiterature.title}</h2>
-                  <p className="text-xs text-indigo-300">{activeLiterature.authors}</p>
-                  <p className="text-sm text-slate-300">{activeLiterature.summary}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                    <div className="flex flex-wrap gap-1.5">{activeLiterature.tags.map((tg) => (<span key={tg} className="rounded-md bg-indigo-500/20 border border-indigo-500/30 px-2.5 py-0.5 text-xs text-indigo-200">{tg}</span>))}</div>
-                    <button type="button" onClick={() => setSelectedLitId(activeLiterature.id === "lit-1" ? "lit-2" : "lit-1")} className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white">Next Evidence →</button>
-                  </div>
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
+                  <h2 className="text-base font-semibold text-amber-100">No verified literature sources have been added.</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">
+                    The earlier sample entries were removed because they were not connected to a validated bibliography.
+                    Add real publications with DOI or publisher links, authors, publication details, and review notes before
+                    using this area as research evidence. AEGIS does not invent citations.
+                  </p>
                 </div>
               </section>
             ) : null}
