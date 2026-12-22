@@ -1,8 +1,9 @@
 ﻿from fastapi.testclient import TestClient
 from app.core.database import Base, engine
 from app.main import app
+from app.tests.auth_helpers import auth_headers
 
-client = TestClient(app)
+client = TestClient(app, headers=auth_headers())
 
 
 def setup_function():
