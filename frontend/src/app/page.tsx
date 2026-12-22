@@ -83,36 +83,6 @@ function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
 
 const TREND_SERIES: Array<{ day: string; comprehension: number; taskSuccess: number }> = [];
 
-const LITERATURE_ITEMS = [
-  {
-    id: "lit-1",
-    category: "Key Papers (42)",
-    filterKey: "papers",
-    title: "AI Companion Safety: A Review of Current Approaches",
-    authors: "Smith et al. (2025)",
-    tags: ["Safety", "AI Companions", "User Control"],
-    summary: "Evaluates user-initiated challenge, correction, redirection, and pause controls on conversational agency and harm reduction.",
-  },
-  {
-    id: "lit-2",
-    category: "Reviews (38)",
-    filterKey: "reviews",
-    title: "Editable Episodic Memory & Consent Boundaries in Multi-Turn Agents",
-    authors: "Patel & Lindqvist (2025)",
-    tags: ["Memory Transparency", "Consent", "Auditability"],
-    summary: "Synthesizes empirical findings on transparent memory diffs, revision history, and participant-controlled deletion.",
-  },
-  {
-    id: "lit-3",
-    category: "Reports (44)",
-    filterKey: "reports",
-    title: "Citizen Co-Design Panels for Governance & Guardrail Calibration",
-    authors: "AEGIS Consortium (2026)",
-    tags: ["Co-Design", "Governance", "Evaluation"],
-    summary: "Documents participatory protocol design, non-zero withdrawal handling, and reproducible audit logging.",
-  },
-];
-
 const STATUS_BADGE: Record<ProposalStatus, string> = {
   Accepted: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
   Revised: "bg-sky-500/20 text-sky-300 border-sky-500/40",
@@ -226,10 +196,6 @@ export default function AegisResearchWorkbench() {
   const [newProposalRationale, setNewProposalRationale] = useState("");
   const [showNewProposalForm, setShowNewProposalForm] = useState(false);
 
-  const [litQuery, setLitQuery] = useState("");
-  const [litFilter, setLitFilter] = useState<"all" | "papers" | "reviews" | "reports">("all");
-  const [selectedLitId, setSelectedLitId] = useState("lit-1");
-
   const [govTab, setGovTab] = useState<GovTab>("access");
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [consentCode, setConsentCode] = useState("PS-101");
@@ -273,10 +239,6 @@ export default function AegisResearchWorkbench() {
       setApiOnline(false);
     }
   }, []);
-
-  useEffect(() => {
-    refreshLiveBackendState();
-  }, [refreshLiveBackendState]);
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -521,20 +483,6 @@ export default function AegisResearchWorkbench() {
   const selectedProposal = useMemo(
     () => proposals.find((p) => p.id === selectedProposalId) ?? proposals[0] ?? null,
     [proposals, selectedProposalId]
-  );
-
-  const filteredLiterature = useMemo(() => {
-    return LITERATURE_ITEMS.filter((item) => {
-      const matchesFilter = litFilter === "all" || item.filterKey === litFilter;
-      const q = litQuery.trim().toLowerCase();
-      const matchesQuery = !q || item.title.toLowerCase().includes(q) || item.authors.toLowerCase().includes(q) || item.tags.some((t) => t.toLowerCase().includes(q));
-      return matchesFilter && matchesQuery;
-    });
-  }, [litFilter, litQuery]);
-
-  const activeLiterature = useMemo(
-    () => filteredLiterature.find((i) => i.id === selectedLitId) ?? filteredLiterature[0] ?? LITERATURE_ITEMS[0],
-    [filteredLiterature, selectedLitId]
   );
 
   if (!authenticated) {
