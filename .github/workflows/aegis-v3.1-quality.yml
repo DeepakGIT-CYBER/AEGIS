@@ -71,7 +71,7 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          foreach ($script in @("scripts/verify-aegis.ps1", "scripts/start-aegis-local.ps1")) {
+          foreach ($script in @("scripts/verify-aegis.ps1", "scripts/start-aegis-local.ps1", "scripts/repair-and-start.ps1")) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile(
