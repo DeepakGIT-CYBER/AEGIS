@@ -62,7 +62,13 @@ if ($StartLocal) {
     }
   }
   Write-Host "Starting backend and frontend in separate PowerShell windows..."
-  Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Backend'; .\.venv\Scripts\Activate.ps1; [Environment]::SetEnvironmentVariable('PYTHONPATH',(Get-Location).Path,'Process'); uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
-  Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Frontend'; [Environment]::SetEnvironmentVariable('NEXT_PUBLIC_API_BASE_URL','http://127.0.0.1:8000','Process'); npm run dev"
-  Write-Host "Open http://localhost:3000 and sign in with the account you just provisioned." -ForegroundColor Green
+  $BackendLiteral = $Backend.Replace("'", "''")
+  $FrontendLiteral = $Frontend.Replace("'", "''")
+  $BackendCommand = 'Set-Location -LiteralPath "' + $BackendLiteral + '"; $env:PYTHONPATH=(Get-Location).Path; & "' + $Venv + '\Scripts\python.exe" -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000'
+  $FrontendCommand = 'Set-Location -LiteralPath "' + $FrontendLiteral + '"; $env:NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000"; npm run dev'
+  $BackendEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($BackendCommand))
+  $FrontendEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($FrontendCommand))
+  Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-EncodedCommand", $BackendEncoded)
+  Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoExit", "-EncodedCommand", $FrontendEncoded)
+  Write-Host "Open http://localhost:3000 and sign in with the administrator account you provisioned." -ForegroundColor Green
 }
