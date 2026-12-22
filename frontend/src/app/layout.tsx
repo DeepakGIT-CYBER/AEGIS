@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "AEGIS — Built by Deepak Reddy | AI Research & Governance Platform",
+  title: "AEGIS 3.0.0 — Built by Deepak Reddy | AI Research & Governance Platform",
   description: "AEGIS is an independent AI research and governance platform designed and developed by Deepak Reddy. Explore its Next.js frontend, FastAPI backend, SQLite integration, memory controls, analytics, and governance workflows.",
 };
 

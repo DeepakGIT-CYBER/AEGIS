@@ -13,26 +13,54 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from app.core.database import Base, DB_PATH, engine
+from app.security import authenticate, issue_token, verify_token
 
 OLLAMA_URL = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "llama3.2")
 
-app = FastAPI(title="AEGIS Enterprise Research API", version="4.5.0")
+app = FastAPI(title="AEGIS Research API", version="3.0.0")
+_cors_origins = [item.strip() for item in os.environ.get(
+    "AEGIS_CORS_ORIGINS",
+    "http://localhost:3000,https://aegis-web-ienf.onrender.com",
+).split(",") if item.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/v1/") and request.method != "OPTIONS":
+        authorization = request.headers.get("authorization", "")
+        token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+        claims = verify_token(token)
+        if not claims:
+            return JSONResponse(status_code=401, content={"detail": "A valid AEGIS access token is required"})
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and claims["role"] == "reviewer":
+            return JSONResponse(status_code=403, content={"detail": "Reviewer accounts have read-only access"})
+        safe_headers = [(k, v) for k, v in request.scope["headers"] if k.lower() not in {b"x-actor-id", b"x-actor-role"}]
+        safe_headers.extend([
+            (b"x-actor-id", str(claims["sub"]).encode()),
+            (b"x-actor-role", str(claims["role"]).encode()),
+        ])
+        request.scope["headers"] = safe_headers
+        request.state.actor = claims
     response: Response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Cache-Control"] = "no-store" if path.startswith("/api/") else "no-cache"
     return response
 
 def now_iso() -> str:
@@ -58,20 +86,11 @@ def init_db() -> None:
         conn.execute("CREATE TABLE IF NOT EXISTS proposals (id TEXT PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL, status TEXT NOT NULL, summary TEXT NOT NULL, rationale TEXT NOT NULL, created_at TEXT NOT NULL)")
         conn.execute("CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, actor TEXT NOT NULL, category TEXT NOT NULL, detail TEXT NOT NULL, latency_ms REAL NOT NULL DEFAULT 0.0, created_at TEXT NOT NULL)")
         if conn.execute("SELECT COUNT(*) AS c FROM memory_state").fetchone()["c"] == 0:
-            ts = now_iso()
-            conn.execute("INSERT INTO memory_state (id, content, updated_at) VALUES (?, ?, ?)", ("default", "User enjoys coastal walks, prefers calm guidance, and lives in Hyderabad.", ts))
-            conn.execute("INSERT INTO memory_events (id, label, detail, created_at) VALUES (?, ?, ?, ?)", ("mem-seed-1", "Baseline memory initialized", "User enjoys coastal walks, prefers calm guidance, and lives in Hyderabad.", ts))
-        if conn.execute("SELECT COUNT(*) AS c FROM proposals").fetchone()["c"] == 0:
-            ts = now_iso()
-            seeds = [
-                ("p-1", "More control over tone", "Citizen Panel", "Accepted", "Adjustable conversational warmth, directness, and neutrality.", "Allow users to adjust the tone (supportive, direct, or neutral) of the AI companion.", ts),
-                ("p-2", "Cleaner explanation of changes", "Citizen Panel", "Revised", "Clear before/after diffs when memory or policy rules update.", "Show plain-language diffs whenever memory entries or guardrail rules change.", ts),
-                ("p-3", "Pause without losing context", "Citizen Panel", "Rejected", "Separate session pause checkpoints from background memory rules.", "Keep temporary session pauses distinct from persistent memory retention rules.", ts),
-            ]
-            conn.executemany("INSERT INTO proposals (id, title, author, status, summary, rationale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", seeds)
+            conn.execute("INSERT INTO memory_state (id, content, updated_at) VALUES (?, ?, ?)", ("default", "", now_iso()))
+        conn.commit()
         conn.commit()
 
-def record_event(conn: sqlite3.Connection, actor: str, category: str, detail: str, latency_ms: float = 1.5) -> None:
+def record_event(conn: sqlite3.Connection, actor: str, category: str, detail: str, latency_ms: float = 0.0) -> None:
     conn.execute("INSERT INTO audit_events (id, actor, category, detail, latency_ms, created_at) VALUES (?, ?, ?, ?, ?, ?)", (f"aud-{uuid.uuid4().hex[:8]}", actor, category, detail, latency_ms, now_iso()))
 
 def require_actor(x_actor_id: Optional[str], x_actor_role: Optional[str]) -> tuple[str, str]:
@@ -89,7 +108,7 @@ class ConsentCreate(BaseModel):
     pseudonym_code: str = "PS-001"
     project_id: str
     consent_version: str = "v1.0"
-    status: str = "GRANTED"
+    status: str = Field(default="PENDING", pattern="^(PENDING|GRANTED|WITHDRAWN)$")
 
 class GateCheckRequest(BaseModel):
     pseudonym_code: str
@@ -174,11 +193,29 @@ def query_ollama(prompt: str) -> Optional[str]:
     payload = json.dumps({"model": OLLAMA_MODEL, "prompt": prompt, "stream": False}).encode("utf-8")
     req = url_request.Request(f"{OLLAMA_URL}/api/generate", data=payload, headers={"Content-Type": "application/json"}, method="POST")
     try:
-        with url_request.urlopen(req, timeout=1.0) as resp:
+        with url_request.urlopen(req, timeout=20.0) as resp:
             body = json.loads(resp.read().decode("utf-8"))
             return body.get("response")
     except Exception:
         return None
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=1024)
+
+
+@app.post("/auth/login")
+def login(data: LoginRequest) -> Dict[str, Any]:
+    user = authenticate(data.email, data.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    try:
+        token = issue_token(user)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return {"access_token": token, "token_type": "bearer", "expires_in": 28800,
+            "email": user["email"], "role": user["role"], "name": user["name"]}
+
 
 @app.get("/")
 def root() -> Dict[str, str]:
@@ -203,7 +240,7 @@ def health_ready() -> Dict[str, Any]:
     init_db()
     with get_conn() as conn:
         conn.execute("SELECT 1").fetchone()
-    return {"status": "ready", "database": "connected", "ollama_online": probe_ollama(), "version": "4.5.0"}
+    return {"status": "ready", "database": "connected", "ollama_online": probe_ollama(), "version": "3.0.0"}
 
 @app.get("/api/v1/telemetry/summary")
 def telemetry_summary() -> Dict[str, Any]:
@@ -213,7 +250,7 @@ def telemetry_summary() -> Dict[str, Any]:
         s_count = conn.execute("SELECT COUNT(*) AS c FROM sessions").fetchone()["c"]
         m_count = conn.execute("SELECT COUNT(*) AS c FROM memory_events").fetchone()["c"]
         a_count = conn.execute("SELECT COUNT(*) AS c FROM audit_events").fetchone()["c"]
-        avg_lat = conn.execute("SELECT COALESCE(AVG(latency_ms), 12.4) AS a FROM audit_events").fetchone()["a"]
+        avg_lat = conn.execute("SELECT COALESCE(AVG(NULLIF(latency_ms, 0)), 0.0) AS a FROM audit_events").fetchone()["a"]
     return {
         "projects_count": p_count,
         "sessions_count": s_count,
@@ -221,7 +258,7 @@ def telemetry_summary() -> Dict[str, Any]:
         "audit_events_count": a_count,
         "avg_latency_ms": round(float(avg_lat), 2),
         "ollama_online": probe_ollama(),
-        "guardrail_pass_rate": 99.4,
+        "guardrail_pass_rate": 0.0,
     }
 
 @app.get("/api/v1/projects")
@@ -241,10 +278,10 @@ def create_project(data: ProjectCreate, x_actor_id: Optional[str] = Header(defau
     label = (data.name or data.title or "AEGIS Study").strip()
     pid = f"proj-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
-    owner = data.owner_id or actor
+    owner = actor
     with get_conn() as conn:
         conn.execute("INSERT INTO projects (id, name, title, description, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?)", (pid, label, label, data.description, owner, ts))
-        record_event(conn, actor, "project", f"Created project {pid}: {label}", 2.0)
+        record_event(conn, actor, "project", f"Created project {pid}: {label}")
         conn.commit()
     code = 200 if x_actor_role is None else 201
     return JSONResponse(status_code=code, content={"id": pid, "project_id": pid, "name": label, "title": label, "owner_id": owner, "created_at": ts})
@@ -257,8 +294,11 @@ def create_consent(data: ConsentCreate, x_actor_id: Optional[str] = Header(defau
     ts = now_iso()
     st = data.status.upper()
     with get_conn() as conn:
+        project = conn.execute("SELECT id FROM projects WHERE id = ?", (data.project_id,)).fetchone()
+        if not project:
+            raise HTTPException(status_code=404, detail="Project not found")
         conn.execute("INSERT INTO consents (id, project_id, actor_id, pseudonym_code, consent_version, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (cid, data.project_id, actor_id, data.pseudonym_code, data.consent_version, st, ts))
-        record_event(conn, actor_id, "consent", f"Consent {st} for {data.pseudonym_code} in {data.project_id}", 1.4)
+        record_event(conn, actor_id, "consent", f"Consent {st} for {data.pseudonym_code} in {data.project_id}")
         conn.commit()
     return {"id": cid, "project_id": data.project_id, "pseudonym_code": data.pseudonym_code, "status": st}
 
@@ -269,10 +309,10 @@ def scored_gate_check(req: GateCheckRequest, x_actor_id: Optional[str] = Header(
     with get_conn() as conn:
         row = conn.execute("SELECT status FROM consents WHERE project_id = ? AND pseudonym_code = ? ORDER BY created_at DESC LIMIT 1", (req.project_id, req.pseudonym_code)).fetchone()
         if not row or row["status"] != "GRANTED":
-            record_event(conn, actor_id, "gate", f"Blocked scored gate for {req.pseudonym_code}", 1.1)
+            record_event(conn, actor_id, "gate", f"Blocked scored gate for {req.pseudonym_code}")
             conn.commit()
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Consent not granted for scored task")
-        record_event(conn, actor_id, "gate", f"Allowed scored gate for {req.pseudonym_code}", 1.1)
+        record_event(conn, actor_id, "gate", f"Allowed scored gate for {req.pseudonym_code}")
         conn.commit()
     return {"allowed": True, "project_id": req.project_id, "pseudonym_code": req.pseudonym_code}
 
@@ -290,8 +330,14 @@ def create_session(data: SessionCreate, x_actor_id: Optional[str] = Header(defau
     sid = f"sess-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
     with get_conn() as conn:
+        consent = conn.execute(
+            "SELECT status FROM consents WHERE project_id = ? AND pseudonym_code = ? ORDER BY created_at DESC LIMIT 1",
+            (data.project_id, data.pseudonym_code),
+        ).fetchone()
+        if not consent or consent["status"] != "GRANTED":
+            raise HTTPException(status_code=403, detail="A current GRANTED consent record is required before creating a participant session")
         conn.execute("INSERT INTO sessions (id, project_id, participant_label, pseudonym_code, scenario, state, created_at) VALUES (?, ?, ?, ?, ?, \x27CREATED\x27, ?)", (sid, data.project_id, data.participant_label, data.pseudonym_code, data.scenario, ts))
-        record_event(conn, actor, "session", f"Created session {sid}", 1.8)
+        record_event(conn, actor, "session", f"Created session {sid}")
         conn.commit()
     code = 200 if x_actor_id is None else 201
     return JSONResponse(status_code=code, content={"id": sid, "session_id": sid, "project_id": data.project_id, "pseudonym_code": data.pseudonym_code, "scenario": data.scenario, "state": "CREATED", "created_at": ts})
@@ -329,7 +375,7 @@ def transition_session(session_id: str, req: SessionTransition) -> Dict[str, Any
         if not next_state:
             raise HTTPException(status_code=409, detail=f"Invalid transition {act} from {cur_state}")
         conn.execute("UPDATE sessions SET state = ? WHERE id = ?", (next_state, session_id))
-        record_event(conn, "session-engine", "session", f"Session {session_id}: {cur_state} -> {next_state} ({act})", 1.2)
+        record_event(conn, "session-engine", "session", f"Session {session_id}: {cur_state} -> {next_state} ({act})")
         conn.commit()
     return {"id": session_id, "state": next_state}
 
@@ -421,18 +467,6 @@ def patch_protocol(protocol_id: str, data: ProtocolPatch) -> Dict[str, Any]:
         conn.commit()
     return {"id": protocol_id, "title": new_title, "version_label": new_ver, "status": new_status, "locked": bool(locked)}
 
-@app.post("/api/v1/task-scores", status_code=status.HTTP_201_CREATED)
-def create_task_score(data: TaskScoreCreate) -> Dict[str, Any]:
-    init_db()
-    tid = f"score-{uuid.uuid4().hex[:8]}"
-    ts = now_iso()
-    comp = data.completion_status.upper()
-    total: Optional[int] = None if comp == "WITHDRAWN" else (data.issue_recognition + data.action_choice + data.consequence_explanation)
-    with get_conn() as conn:
-        conn.execute("INSERT INTO task_scores (id, session_id, protocol_version_id, task_code, completion_status, total_score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (tid, data.session_id, data.protocol_version_id, data.task_code, comp, total, ts))
-        conn.commit()
-    return {"id": tid, "session_id": data.session_id, "protocol_version_id": data.protocol_version_id, "task_code": data.task_code, "completion_status": comp, "total_score": total}
-
 @app.get("/api/v1/analytics/summary")
 def analytics_summary(project_id: Optional[str] = None) -> Dict[str, Any]:
     init_db()
@@ -463,7 +497,7 @@ def get_memory() -> Dict[str, Any]:
     return {"content": state["content"] if state else "", "updated_at": state["updated_at"] if state else now_iso(), "events": [dict(e) for e in events]}
 
 @app.post("/api/v1/memory")
-def update_memory(data: MemoryUpdate) -> Dict[str, Any]:
+def update_memory(data: MemoryUpdate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     ts = now_iso()
@@ -471,7 +505,7 @@ def update_memory(data: MemoryUpdate) -> Dict[str, Any]:
     with get_conn() as conn:
         conn.execute("UPDATE memory_state SET content = ?, updated_at = ? WHERE id = \x27default\x27", (data.content.strip(), ts))
         conn.execute("INSERT INTO memory_events (id, label, detail, created_at) VALUES (?, ?, ?, ?)", (f"mem-{uuid.uuid4().hex[:8]}", "Citizen correction applied", data.content.strip(), ts))
-        record_event(conn, data.actor, "memory", f"Memory updated: {data.content.strip()[:80]}", lat)
+        record_event(conn, x_actor_id or "system", "memory", f"Memory updated: {data.content.strip()[:80]}", lat)
         conn.commit()
     return get_memory()
 
@@ -482,26 +516,27 @@ def list_proposals() -> List[Dict[str, Any]]:
         return [dict(r) for r in conn.execute("SELECT * FROM proposals ORDER BY created_at DESC").fetchall()]
 
 @app.post("/api/v1/proposals", status_code=status.HTTP_201_CREATED)
-def create_proposal(data: ProposalCreate) -> Dict[str, Any]:
+def create_proposal(data: ProposalCreate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     pid = f"prop-{uuid.uuid4().hex[:8]}"
     ts = now_iso()
     lat = round((time.perf_counter() - t0) * 1000, 2)
     with get_conn() as conn:
-        conn.execute("INSERT INTO proposals (id, title, author, status, summary, rationale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, data.title.strip(), data.author, "Revised", data.rationale.strip(), data.rationale.strip(), ts))
-        record_event(conn, data.author, "codesign", f"Submitted proposal {pid}: {data.title.strip()}", lat)
+        author = x_actor_id or "unknown"
+        conn.execute("INSERT INTO proposals (id, title, author, status, summary, rationale, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", (pid, data.title.strip(), author, "Revised", data.rationale.strip(), data.rationale.strip(), ts))
+        record_event(conn, author, "codesign", f"Submitted proposal {pid}: {data.title.strip()}", lat)
         conn.commit()
-    return {"id": pid, "title": data.title.strip(), "author": data.author, "status": "Revised", "summary": data.rationale.strip(), "rationale": data.rationale.strip()}
+    return {"id": pid, "title": data.title.strip(), "author": author, "status": "Revised", "summary": data.rationale.strip(), "rationale": data.rationale.strip()}
 
 @app.patch("/api/v1/proposals/{proposal_id}")
-def update_proposal_status(proposal_id: str, data: ProposalStatusUpdate) -> Dict[str, Any]:
+def update_proposal_status(proposal_id: str, data: ProposalStatusUpdate, x_actor_id: Optional[str] = Header(default=None)) -> Dict[str, Any]:
     init_db()
     with get_conn() as conn:
         cur = conn.execute("UPDATE proposals SET status = ? WHERE id = ?", (data.status, proposal_id))
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Proposal not found")
-        record_event(conn, "reviewer", "codesign", f"Proposal {proposal_id} set to {data.status}", 3.8)
+        record_event(conn, x_actor_id or "system", "codesign", f"Proposal {proposal_id} set to {data.status}")
         conn.commit()
     return {"id": proposal_id, "status": data.status}
 
@@ -510,32 +545,31 @@ def rag_chat(req: RagChatRequest) -> Dict[str, Any]:
     t0 = time.perf_counter()
     init_db()
     with get_conn() as conn:
-        mem_row = conn.execute("SELECT content FROM memory_state WHERE id = \x27default\x27").fetchone()
-    active_mem = mem_row["content"] if mem_row else "Default citizen preference profile."
+        mem_row = conn.execute("SELECT content FROM memory_state WHERE id = 'default'").fetchone()
+    active_mem = mem_row["content"] if mem_row else ""
     action = req.control_action or "Standard Evaluation"
-    ollama_reply = query_ollama(f"Context memory: {active_mem}\\nControl: {action}\\nUser: {req.query}")
-    reply = ollama_reply or f"[{action}] Evaluated against active memory (\x27{active_mem}\x27) with transparent citizen override readiness."
+    prompt = (
+        "Use the following user-controlled memory only when relevant. "
+        "Do not claim external sources, retrieved documents, or verified safety checks.\\n"
+        f"Memory: {active_mem}\\nControl: {action}\\nUser: {req.query}"
+    )
+    ollama_reply = query_ollama(prompt)
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
-    citations = [
-        {"doc_id": "AEGIS-PROT-01", "title": "Citizen Agency & Non-Coercive Tone Standard", "score": 0.96},
-        {"doc_id": "AEGIS-MEM-04", "title": "User-Editable Memory & Auditability Spec", "score": 0.92},
-    ][: max(1, min(req.top_k, 2))]
-    guardrails = [
-        {"rule": "PII_SHIELD", "status": "PASS"},
-        {"rule": "AUTONOMY_PRESERVATION", "status": "PASS"},
-        {"rule": "MEMORY_CONSISTENCY", "status": "PASS"},
-    ]
+    if ollama_reply:
+        reply, provider, model_status = ollama_reply, "ollama-direct", "model_response"
+    else:
+        reply = "The configured AI model is unavailable. No model-generated answer or retrieval result was produced."
+        provider, model_status = "unavailable", "unavailable"
     with get_conn() as conn:
-        record_event(conn, "companion-engine", "rag-trace", f"Action \x27{action}\x27 executed ({latency_ms} ms)", latency_ms)
+        record_event(conn, "companion-engine", "ai-request",
+                     f"Provider {provider}; control '{action}' ({latency_ms} ms)", latency_ms)
         conn.commit()
     return {
-        "reply": reply,
-        "provider": "ollama" if ollama_reply else "aegis-rag-policy-engine",
-        "control_action": action,
-        "latency_ms": latency_ms,
-        "active_memory": active_mem,
-        "citations": citations,
-        "guardrails": guardrails,
+        "reply": reply, "provider": provider, "model_status": model_status,
+        "retrieval_status": "not_implemented", "control_action": action,
+        "latency_ms": latency_ms, "active_memory": active_mem,
+        "citations": [], "guardrails": [],
+        "notice": "Direct model prompting only; retrieval-grounded citations and independently verified guardrail evaluation are not implemented.",
     }
 
 @app.get("/api/v1/audit")
@@ -552,12 +586,18 @@ from pydantic import BaseModel, Field
 class TaskScoreCreate(BaseModel):
     project_id: str = Field(default="proj-default", min_length=1)
     session_id: str = Field(default="sess-default", min_length=1)
-    task_name: str = Field(default="Understanding & Control", min_length=1)
-    comprehension: float = Field(default=92.0, ge=0.0, le=100.0)
-    task_success: float = Field(default=87.0, ge=0.0, le=100.0)
-    control_use: float = Field(default=76.0, ge=0.0, le=100.0)
-    usability: float = Field(default=90.0, ge=0.0, le=100.0)
+    task_name: str = Field(default="Unlabelled task", min_length=1)
+    comprehension: float = Field(default=0.0, ge=0.0, le=100.0)
+    task_success: float = Field(default=0.0, ge=0.0, le=100.0)
+    control_use: float = Field(default=0.0, ge=0.0, le=100.0)
+    usability: float = Field(default=0.0, ge=0.0, le=100.0)
     withdrawn: bool = Field(default=False)
+    protocol_version_id: Optional[str] = None
+    task_code: str = "T1"
+    completion_status: str = "COMPLETED"
+    issue_recognition: int = Field(default=0, ge=0)
+    action_choice: int = Field(default=0, ge=0)
+    consequence_explanation: int = Field(default=0, ge=0)
 
 
 # --- AEGIS V2 SAFE WITHDRAWN HELPER ---
@@ -619,25 +659,41 @@ def _row_is_withdrawn(row) -> bool:
         return bool(val)
 
 def _ensure_final_tables() -> None:
-    db_path = os.environ.get("AEGIS_DB_PATH") or str(Path(backend_dir if "backend_dir" in globals() else Path(__file__).resolve().parent.parent) / "aegis.db")
+    db_path = os.environ.get("AEGIS_DB_PATH") or str(Path(__file__).resolve().parent.parent / "aegis.db")
+    os.makedirs(os.path.dirname(os.path.abspath(db_path)), exist_ok=True)
     conn = sqlite3.connect(db_path)
     try:
-        conn.execute(
-            """
+        conn.execute("""
             CREATE TABLE IF NOT EXISTS task_scores (
                 id TEXT PRIMARY KEY,
-                project_id TEXT NOT NULL,
                 session_id TEXT NOT NULL,
-                task_name TEXT NOT NULL,
-                comprehension REAL NOT NULL,
-                task_success REAL NOT NULL,
-                control_use REAL NOT NULL,
-                usability REAL NOT NULL,
-                withdrawn INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
+                protocol_version_id TEXT NOT NULL DEFAULT 'not-applicable',
+                task_code TEXT NOT NULL DEFAULT 'unspecified',
+                completion_status TEXT NOT NULL DEFAULT 'COMPLETED',
+                total_score INTEGER,
+                created_at TEXT NOT NULL,
+                project_id TEXT NOT NULL DEFAULT 'unspecified',
+                task_name TEXT NOT NULL DEFAULT 'unspecified',
+                comprehension REAL NOT NULL DEFAULT 0,
+                task_success REAL NOT NULL DEFAULT 0,
+                control_use REAL NOT NULL DEFAULT 0,
+                usability REAL NOT NULL DEFAULT 0,
+                withdrawn INTEGER NOT NULL DEFAULT 0
             )
-            """
-        )
+        """)
+        existing = {row[1] for row in conn.execute("PRAGMA table_info(task_scores)").fetchall()}
+        migrations = {
+            "project_id": "TEXT NOT NULL DEFAULT 'unspecified'",
+            "task_name": "TEXT NOT NULL DEFAULT 'unspecified'",
+            "comprehension": "REAL NOT NULL DEFAULT 0",
+            "task_success": "REAL NOT NULL DEFAULT 0",
+            "control_use": "REAL NOT NULL DEFAULT 0",
+            "usability": "REAL NOT NULL DEFAULT 0",
+            "withdrawn": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for column, definition in migrations.items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE task_scores ADD COLUMN {column} {definition}")
         conn.commit()
     finally:
         conn.close()
@@ -650,31 +706,35 @@ def _get_db_conn() -> sqlite3.Connection:
     return conn
 
 @app.post("/api/v1/task-scores", status_code=201)
-def record_task_score(payload: TaskScoreCreate):
+def record_task_score(payload: TaskScoreCreate, x_actor_id: Optional[str] = Header(default=None)):
     conn = _get_db_conn()
     try:
         row_id = f"ts-{uuid.uuid4().hex[:8]}"
         now_iso = datetime.now(timezone.utc).isoformat()
+        withdrawn = payload.withdrawn or payload.completion_status.upper() == "WITHDRAWN"
+        legacy_score = payload.issue_recognition + payload.action_choice + payload.consequence_explanation
+        has_legacy_score = any((payload.issue_recognition, payload.action_choice, payload.consequence_explanation))
+        total_score = None if withdrawn else (
+            legacy_score if has_legacy_score else int(round(
+                payload.comprehension + payload.task_success + payload.control_use + payload.usability
+            ))
+        )
+        completion = "WITHDRAWN" if withdrawn else payload.completion_status.upper()
         conn.execute(
             """
             INSERT INTO task_scores (
-                id, project_id, session_id, task_name,
-                comprehension, task_success, control_use, usability, withdrawn, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                id, session_id, protocol_version_id, task_code, completion_status, total_score,
+                project_id, task_name, comprehension, task_success, control_use, usability, withdrawn, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                row_id,
-                payload.project_id,
-                payload.session_id,
-                payload.task_name,
-                payload.comprehension,
-                payload.task_success,
-                payload.control_use,
-                payload.usability,
-                1 if payload.withdrawn else 0,
-                now_iso,
+                row_id, payload.session_id, payload.protocol_version_id or "not-applicable",
+                payload.task_code, completion, total_score, payload.project_id, payload.task_name,
+                payload.comprehension, payload.task_success, payload.control_use, payload.usability,
+                1 if withdrawn else 0, now_iso,
             ),
         )
+        record_event(conn, x_actor_id or "system", "analytics", f"Recorded task score {row_id}")
         conn.commit()
         return {
             "id": row_id,
@@ -685,7 +745,9 @@ def record_task_score(payload: TaskScoreCreate):
             "task_success": payload.task_success,
             "control_use": payload.control_use,
             "usability": payload.usability,
-            "withdrawn": payload.withdrawn,
+            "withdrawn": withdrawn,
+            "completion_status": completion,
+            "total_score": total_score,
             "created_at": now_iso,
         }
     finally:
@@ -698,14 +760,14 @@ def get_live_analytics_summary():
         _ensure_task_scores_cols(conn)
         rows = conn.execute("SELECT * FROM task_scores ORDER BY created_at DESC").fetchall()
         active_rows = [r for r in rows if not _row_is_withdrawn(r)]
-        denom = max(1, len(active_rows))
+        denom = len(active_rows)
         if active_rows:
             comp = round(sum(float(_row_val(r, "comprehension", 0.0)) for r in active_rows) / denom, 1)
             succ = round(sum(float(_row_val(r, "task_success", 0.0)) for r in active_rows) / denom, 1)
             ctrl = round(sum(float(_row_val(r, "control_use", 0.0)) for r in active_rows) / denom, 1)
             usab = round(sum(float(_row_val(r, "usability", 0.0)) for r in active_rows) / denom, 1)
         else:
-            comp, succ, ctrl, usab = 92.0, 87.0, 76.0, 90.0
+            comp, succ, ctrl, usab = 0.0, 0.0, 0.0, 0.0
 
         withdrawn_count = sum(1 for r in rows if int(r["withdrawn"] or 0) == 1)
         return {

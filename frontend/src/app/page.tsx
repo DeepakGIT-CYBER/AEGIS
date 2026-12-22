@@ -72,49 +72,16 @@ interface LiveAnalyticsSummary {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
 
-const DEMO_ACCOUNTS: Record<string, { password: string; role: string; initials: string; name: string }> = {
-  "researcher@aegis.research": { password: "ChangeMe@2026", role: "Researcher", initials: "DR", name: "Deepak Reddy" },
-  "reviewer@aegis.research": { password: "ReviewMe@2026", role: "Reviewer", initials: "RV", name: "Ethics Reviewer" },
-  "admin@aegis.research": { password: "AdminMe@2026", role: "Administrator", initials: "AD", name: "Platform Admin" },
-};
+function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  const token = typeof window === "undefined"
+    ? ""
+    : (window.sessionStorage.getItem("aegis_access_token") || window.localStorage.getItem("aegis_access_token") || "");
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(input, { ...init, headers });
+}
 
-const TREND_SERIES = [
-  { day: "3 Dec", comprehension: 82, taskSuccess: 76 },
-  { day: "5 Dec", comprehension: 85, taskSuccess: 80 },
-  { day: "7 Dec", comprehension: 88, taskSuccess: 83 },
-  { day: "9 Dec", comprehension: 90, taskSuccess: 85 },
-  { day: "10 Dec", comprehension: 92, taskSuccess: 87 },
-];
-
-const LITERATURE_ITEMS = [
-  {
-    id: "lit-1",
-    category: "Key Papers (42)",
-    filterKey: "papers",
-    title: "AI Companion Safety: A Review of Current Approaches",
-    authors: "Smith et al. (2025)",
-    tags: ["Safety", "AI Companions", "User Control"],
-    summary: "Evaluates user-initiated challenge, correction, redirection, and pause controls on conversational agency and harm reduction.",
-  },
-  {
-    id: "lit-2",
-    category: "Reviews (38)",
-    filterKey: "reviews",
-    title: "Editable Episodic Memory & Consent Boundaries in Multi-Turn Agents",
-    authors: "Patel & Lindqvist (2025)",
-    tags: ["Memory Transparency", "Consent", "Auditability"],
-    summary: "Synthesizes empirical findings on transparent memory diffs, revision history, and participant-controlled deletion.",
-  },
-  {
-    id: "lit-3",
-    category: "Reports (44)",
-    filterKey: "reports",
-    title: "Citizen Co-Design Panels for Governance & Guardrail Calibration",
-    authors: "AEGIS Consortium (2026)",
-    tags: ["Co-Design", "Governance", "Evaluation"],
-    summary: "Documents participatory protocol design, non-zero withdrawal handling, and reproducible audit logging.",
-  },
-];
+const TREND_SERIES: Array<{ day: string; comprehension: number; taskSuccess: number }> = [];
 
 const STATUS_BADGE: Record<ProposalStatus, string> = {
   Accepted: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
@@ -156,8 +123,8 @@ function RingGauge({ value, label, delta, color }: { value: number; label: strin
 export default function AegisResearchWorkbench() {
   const [authenticated, setAuthenticated] = useState(false);
   const [activeAccount, setActiveAccount] = useState<{ email: string; role: string; initials: string; name: string } | null>(null);
-  const [email, setEmail] = useState("researcher@aegis.research");
-  const [password, setPassword] = useState("ChangeMe@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
@@ -171,24 +138,24 @@ export default function AegisResearchWorkbench() {
   const [telemetry, setTelemetry] = useState<TelemetrySummary>({
     projects_count: 0,
     sessions_count: 0,
-    memory_edits_count: 1,
+    memory_edits_count: 0,
     audit_events_count: 0,
-    avg_latency_ms: 12.4,
+    avg_latency_ms: 0,
     ollama_online: false,
-    guardrail_pass_rate: 99.4,
+    guardrail_pass_rate: 0,
   });
   const [liveAnalytics, setLiveAnalytics] = useState<LiveAnalyticsSummary>({
     total_records: 0,
     active_denominator: 1,
     withdrawn_excluded: 0,
-    comprehension: 92,
-    task_success: 87,
-    control_use: 76,
-    usability: 90,
+    comprehension: 0,
+    task_success: 0,
+    control_use: 0,
+    usability: 0,
   });
-  const [projectId, setProjectId] = useState("proj-55ad34e0");
-  const [sessionId, setSessionId] = useState("sess-f895b626");
-  const [activityMessage, setActivityMessage] = useState("All systems operational • 100% AEGIS stack ready");
+  const [projectId, setProjectId] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [activityMessage, setActivityMessage] = useState("Connect to the AEGIS API to load live project data");
   const [stepProgress, setStepProgress] = useState(1);
 
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([
@@ -198,17 +165,7 @@ export default function AegisResearchWorkbench() {
       id: "m-3",
       speaker: "ai",
       text: "Of course. You can try the controls below to adjust the conversation or get more guidance.",
-      tag: "Baseline Policy",
-      trace: {
-        provider: "aegis-rag-policy-engine",
-        controlAction: "Baseline Policy",
-        latencyMs: 11.4,
-        citations: [{ doc_id: "AEGIS-PROT-01", title: "Citizen Agency & Non-Coercive Tone Standard", score: 0.96 }],
-        guardrails: [
-          { rule: "PII_SHIELD", status: "PASS" },
-          { rule: "AUTONOMY_PRESERVATION", status: "PASS" },
-        ],
-      },
+      tag: "Example conversation — no verified retrieval trace",
     },
   ]);
   const [selectedTrace, setSelectedTrace] = useState<TraceMetadata | null>(null);
@@ -217,7 +174,7 @@ export default function AegisResearchWorkbench() {
   const [difficultyText, setDifficultyText] = useState("Medium");
   const [taskText, setTaskText] = useState("Manage the AI response appropriately.");
 
-  const [currentMemory, setCurrentMemory] = useState("User enjoys hiking, prefers nature and lives in Bristol.");
+  const [currentMemory, setCurrentMemory] = useState("");
   const [correctionDraft, setCorrectionDraft] = useState("User prefers coastal walks, not mountains.");
   const [previewDiff, setPreviewDiff] = useState<string | null>(null);
   const [memoryEvents, setMemoryEvents] = useState<Array<{ id: string; label: string; detail: string; created_at: string }>>([]);
@@ -226,63 +183,34 @@ export default function AegisResearchWorkbench() {
   const [condConventional, setCondConventional] = useState(true);
   const [condIntegrated, setCondIntegrated] = useState(true);
   const [taskSet, setTaskSet] = useState("Understanding & Control");
-  const [studyRunningPct, setStudyRunningPct] = useState(80);
+  
 
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number>(4);
   const [showTaskSuccessLine, setShowTaskSuccessLine] = useState(true);
   const [analyticsRange, setAnalyticsRange] = useState("Last 30 Days");
   const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
 
-  const [proposals, setProposals] = useState<ProposalEntry[]>([
-    {
-      id: "p-1",
-      title: "More control over tone",
-      author: "Citizen Panel",
-      status: "Accepted",
-      summary: "Adjustable conversational warmth, directness, and neutrality.",
-      rationale: "Helps users feel more in control.",
-    },
-    {
-      id: "p-2",
-      title: "Cleaner explanation of changes",
-      author: "Citizen Panel",
-      status: "Revised",
-      summary: "Clear before/after diffs when memory or policy rules update.",
-      rationale: "Show plain-language diffs whenever memory entries or guardrail rules change.",
-    },
-    {
-      id: "p-3",
-      title: "Pause without losing context",
-      author: "Citizen Panel",
-      status: "Rejected",
-      summary: "Separate session pause checkpoints from background memory rules.",
-      rationale: "Keep temporary session pauses distinct from persistent memory retention rules.",
-    },
-  ]);
+  const [proposals, setProposals] = useState<ProposalEntry[]>([]);
   const [selectedProposalId, setSelectedProposalId] = useState("p-1");
   const [newProposalTitle, setNewProposalTitle] = useState("");
   const [newProposalRationale, setNewProposalRationale] = useState("");
   const [showNewProposalForm, setShowNewProposalForm] = useState(false);
 
-  const [litQuery, setLitQuery] = useState("");
-  const [litFilter, setLitFilter] = useState<"all" | "papers" | "reviews" | "reports">("all");
-  const [selectedLitId, setSelectedLitId] = useState("lit-1");
-
   const [govTab, setGovTab] = useState<GovTab>("access");
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>([]);
   const [consentCode, setConsentCode] = useState("PS-101");
-  const [consentStatus, setConsentStatus] = useState("GRANTED");
+  const [consentStatus, setConsentStatus] = useState("PENDING");
   const [gateResult, setGateResult] = useState<string | null>(null);
 
   const refreshLiveBackendState = useCallback(async () => {
     try {
       const [hRes, tRes, mRes, pRes, aRes, sRes] = await Promise.all([
-        fetch(`${API_BASE}/health/ready`),
-        fetch(`${API_BASE}/api/v1/telemetry/summary`),
-        fetch(`${API_BASE}/api/v1/memory`),
-        fetch(`${API_BASE}/api/v1/proposals`),
-        fetch(`${API_BASE}/api/v1/audit`),
-        fetch(`${API_BASE}/api/v1/analytics/live-summary`),
+        apiFetch(`${API_BASE}/health/ready`),
+        apiFetch(`${API_BASE}/api/v1/telemetry/summary`),
+        apiFetch(`${API_BASE}/api/v1/memory`),
+        apiFetch(`${API_BASE}/api/v1/proposals`),
+        apiFetch(`${API_BASE}/api/v1/audit`),
+        apiFetch(`${API_BASE}/api/v1/analytics/live-summary`),
       ]);
       if (hRes.ok) {
         setApiOnline(true);
@@ -313,10 +241,6 @@ export default function AegisResearchWorkbench() {
   }, []);
 
   useEffect(() => {
-    refreshLiveBackendState();
-  }, [refreshLiveBackendState]);
-
-  useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -329,106 +253,110 @@ export default function AegisResearchWorkbench() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    const acct = DEMO_ACCOUNTS[cleanEmail];
-    if (!acct || acct.password !== password) {
-      setAuthError("Use researcher@aegis.research / ChangeMe@2026 (or Reviewer / Admin demo accounts).");
-      return;
-    }
     setAuthError("");
-    setActiveAccount({ email: cleanEmail, role: acct.role, initials: acct.initials, name: acct.name });
-    setAuthenticated(true);
-    setActivityMessage(`Signed in as ${acct.name} (${acct.role})`);
-    refreshLiveBackendState();
+    try {
+      const response = await apiFetch(`${API_BASE}/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setAuthError(payload.detail || "Sign-in failed. Check your account or contact the AEGIS administrator.");
+        return;
+      }
+      if (rememberMe) {
+        window.localStorage.setItem("aegis_access_token", payload.access_token);
+        window.sessionStorage.removeItem("aegis_access_token");
+      } else {
+        window.sessionStorage.setItem("aegis_access_token", payload.access_token);
+        window.localStorage.removeItem("aegis_access_token");
+      }
+      const roleLabel = String(payload.role || "researcher");
+      const initials = String(payload.name || payload.email).split(/\s+/).map((part: string) => part[0]).join("").slice(0, 2).toUpperCase();
+      setActiveAccount({ email: payload.email, role: roleLabel, initials, name: payload.name || payload.email });
+      setAuthenticated(true);
+      setActivityMessage(`Authenticated as ${payload.name || payload.email} (${roleLabel})`);
+      await refreshLiveBackendState();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Network or browser security error";
+      setAuthError(`Cannot reach the AEGIS API at ${API_BASE}. Check that the matching backend is running and that its CORS allow-list includes this page's address. Details: ${reason}`);
+    }
   }
 
   async function handleBootstrapLiveStudy(customName?: string) {
-    const studyTitle = (customName || "AEGIS Safer Digital Futures Study").trim();
-    setActivityMessage(`Creating live study "${studyTitle}" in SQLite...`);
-    const actorId = activeAccount?.email || "res-01";
+    const studyTitle = (customName || "AEGIS research study").trim();
+    setActivityMessage(`Creating project "${studyTitle}"...`);
+    const actorId = activeAccount?.email || "authenticated-researcher";
     try {
-      const pRes = await fetch(`${API_BASE}/api/v1/projects`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/projects`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": actorId, "X-Actor-Role": "researcher" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: studyTitle, description: `${protocolVersion} | ${taskSet}`, owner_id: actorId }),
       });
-      if (pRes.ok) {
-        const pJson = await pRes.json();
-        const pid = String(pJson.id ?? pJson.project_id);
-        setProjectId(pid);
-        await fetch(`${API_BASE}/api/v1/consents`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
-          body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: "GRANTED" }),
-        });
-        const sRes = await fetch(`${API_BASE}/api/v1/sessions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Actor-Id": "p-01", "X-Actor-Role": "participant" },
-          body: JSON.stringify({ project_id: pid, participant_label: "participant-01", pseudonym_code: consentCode, scenario: scenarioText }),
-        });
-        let sid = sessionId;
-        if (sRes.ok) {
-          const sJson = await sRes.json();
-          sid = String(sJson.id ?? sJson.session_id);
-          setSessionId(sid);
-        }
-        await fetch(`${API_BASE}/api/v1/task-scores`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            project_id: pid,
-            session_id: sid,
-            task_name: taskSet,
-            comprehension: 92.0,
-            task_success: 87.0,
-            control_use: 76.0,
-            usability: 90.0,
-            withdrawn: false,
-          }),
-        });
-        setStudyRunningPct((v) => Math.min(100, v + 5));
-        await refreshLiveBackendState();
-        setActivityMessage(`SQLite study ${pid} & score logged.`);
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActivityMessage(payload.detail || "The project could not be created.");
         return;
       }
-    } catch {}
-    setActivityMessage("Backend :8000 offline — using local session.");
+      const pid = String(payload.id ?? payload.project_id);
+      setProjectId(pid);
+      await refreshLiveBackendState();
+      setActivityMessage(`Project ${pid} created. Record and verify participant consent before creating any session.`);
+    } catch {
+      setActivityMessage("The backend API could not be reached. No study data was created.");
+    }
   }
 
   async function runRagTurn(userPrompt: string, controlAction?: string) {
-    setStepProgress((s) => (s >= 4 ? 1 : s + 1));
-    let replyText = `[${controlAction || "Evaluation"}] Companion calibrated with active memory.`;
+    setStepProgress((value) => (value >= 4 ? 1 : value + 1));
+    const selectedAction = controlAction || "Standard Evaluation";
+    let replyText = "The AI service is unavailable. No model response was generated.";
     let trace: TraceMetadata = {
-      provider: "aegis-rag-policy-engine",
-      controlAction: controlAction || "Standard Evaluation",
-      latencyMs: 11.4,
-      citations: [{ doc_id: "AEGIS-PROT-01", title: "Citizen Agency & Non-Coercive Tone Standard", score: 0.96 }],
-      guardrails: [{ rule: "PII_SHIELD", status: "PASS" }, { rule: "AUTONOMY_PRESERVATION", status: "PASS" }],
+      provider: "unavailable",
+      controlAction: selectedAction,
+      latencyMs: 0,
+      citations: [],
+      guardrails: [],
     };
+    let responseTag = "No verified retrieval trace";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ai/rag-chat`, {
+      const response = await apiFetch(`${API_BASE}/api/v1/ai/rag-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: userPrompt, control_action: controlAction, top_k: 2 }),
+        body: JSON.stringify({ query: userPrompt, control_action: selectedAction, top_k: 2 }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        replyText = String(data.reply || replyText);
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        replyText = String(data.detail || `AI request failed with HTTP ${response.status}.`);
+      } else {
+        replyText = String(data.reply || "The AI service returned an empty response.");
         trace = {
-          provider: String(data.provider || trace.provider),
-          controlAction: String(data.control_action || trace.controlAction),
-          latencyMs: Number(data.latency_ms ?? trace.latencyMs),
-          citations: Array.isArray(data.citations) ? data.citations : trace.citations,
-          guardrails: Array.isArray(data.guardrails) ? data.guardrails : trace.guardrails,
+          provider: String(data.provider || "unknown"),
+          controlAction: String(data.control_action || selectedAction),
+          latencyMs: Number(data.latency_ms ?? 0),
+          citations: Array.isArray(data.citations) ? data.citations : [],
+          guardrails: Array.isArray(data.guardrails) ? data.guardrails : [],
         };
+        responseTag = data.retrieval_status === "not_implemented"
+          ? "Direct model response · Retrieval not implemented"
+          : "AI response · Verify evidence independently";
+        if (data.notice) replyText += `\\n\\nSystem note: ${String(data.notice)}`;
         await refreshLiveBackendState();
       }
-    } catch {}
+    } catch {
+      replyText = "The AI backend could not be reached. No response, citation, or guardrail result was generated.";
+    }
     setSelectedTrace(trace);
-    setChatTurns((prev) => [...prev, { id: `t-${Date.now()}`, speaker: "ai", text: replyText, tag: trace.controlAction, trace }]);
-    setActivityMessage(`Executed ${trace.controlAction} (${trace.latencyMs} ms)`);
+    setChatTurns((prev) => [
+      ...prev,
+      { id: `t-${Date.now()}`, speaker: "ai", text: replyText, tag: responseTag, trace },
+    ]);
+    setActivityMessage(
+      `AI provider: ${trace.provider} · ${trace.latencyMs > 0 ? `${trace.latencyMs} ms` : "latency not measured"}`
+    );
   }
 
   async function handleSendCompanionMessage(e: React.FormEvent) {
@@ -446,7 +374,7 @@ export default function AegisResearchWorkbench() {
     setCurrentMemory(clean);
     setPreviewDiff(null);
     try {
-      const res = await fetch(`${API_BASE}/api/v1/memory`, {
+      const res = await apiFetch(`${API_BASE}/api/v1/memory`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: clean, actor: activeAccount?.email || "res-01" }),
@@ -461,7 +389,7 @@ export default function AegisResearchWorkbench() {
   async function handleDownloadAnalyticsReport() {
     try {
       if (exportFormat === "csv") {
-        const res = await fetch(`${API_BASE}/api/v1/exports/analytics.csv`);
+        const res = await apiFetch(`${API_BASE}/api/v1/exports/analytics.csv`);
         if (res.ok) {
           const text = await res.text();
           triggerBrowserDownload("aegis-analytics-report.csv", text, "text/csv;charset=utf-8");
@@ -469,7 +397,7 @@ export default function AegisResearchWorkbench() {
           return;
         }
       } else {
-        const res = await fetch(`${API_BASE}/api/v1/exports/analytics.json`);
+        const res = await apiFetch(`${API_BASE}/api/v1/exports/analytics.json`);
         if (res.ok) {
           const jsonData = await res.json();
           triggerBrowserDownload("aegis-analytics-report.json", JSON.stringify(jsonData, null, 2), "application/json");
@@ -484,7 +412,7 @@ export default function AegisResearchWorkbench() {
 
   async function handleDownloadManifest() {
     try {
-      const res = await fetch(`${API_BASE}/api/v1/exports/manifest.json`);
+      const res = await apiFetch(`${API_BASE}/api/v1/exports/manifest.json`);
       if (res.ok) {
         const data = await res.json();
         triggerBrowserDownload("aegis-governance-manifest.json", JSON.stringify(data, null, 2), "application/json");
@@ -502,7 +430,7 @@ export default function AegisResearchWorkbench() {
     if (!title) return;
     const rationale = newProposalRationale.trim() || "Citizen panel proposal for stronger user control.";
     try {
-      const res = await fetch(`${API_BASE}/api/v1/proposals`, {
+      const res = await apiFetch(`${API_BASE}/api/v1/proposals`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, rationale, author: activeAccount?.name || "Citizen Panel" }),
@@ -523,7 +451,7 @@ export default function AegisResearchWorkbench() {
   async function handleUpdateProposalStatus(proposalId: string, nextStatus: ProposalStatus) {
     setProposals((prev) => prev.map((p) => (p.id === proposalId ? { ...p, status: nextStatus } : p)));
     try {
-      await fetch(`${API_BASE}/api/v1/proposals/${proposalId}`, {
+      await apiFetch(`${API_BASE}/api/v1/proposals/${proposalId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
@@ -534,42 +462,66 @@ export default function AegisResearchWorkbench() {
   }
 
   async function handleTestConsentGate() {
-    const pid = projectId.startsWith("proj-") ? projectId : "proj-default";
+    if (!projectId) {
+      setGateResult("Create a project first.");
+      return;
+    }
+    const pid = projectId;
     try {
-      await fetch(`${API_BASE}/api/v1/consents`, {
+      const consentRes = await apiFetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: consentStatus }),
       });
-      const gRes = await fetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
+      if (!consentRes.ok) {
+        const error = await consentRes.json().catch(() => ({}));
+        setGateResult(error.detail || "Consent record could not be saved.");
+        return;
+      }
+      const gateRes = await apiFetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Actor-Id": "p-101", "X-Actor-Role": "participant" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode }),
       });
-      setGateResult(gRes.ok ? `ALLOWED (${consentCode} = ${consentStatus})` : `BLOCKED 403 (${consentCode} = ${consentStatus})`);
+      setGateResult(gateRes.ok ? `ALLOWED (${consentCode} = ${consentStatus})` : `BLOCKED (${consentCode} = ${consentStatus})`);
       await refreshLiveBackendState();
     } catch {
-      setGateResult("Backend :8000 unreachable");
+      setGateResult("The backend API could not be reached.");
+    }
+  }
+
+  async function handleCreateConsentedSession() {
+    if (!projectId || consentStatus !== "GRANTED") {
+      setGateResult("Create a project and record GRANTED consent before creating a session.");
+      return;
+    }
+    try {
+      const response = await apiFetch(`${API_BASE}/api/v1/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_id: projectId,
+          participant_label: "pseudonymised-participant",
+          pseudonym_code: consentCode,
+          scenario: scenarioText,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setGateResult(payload.detail || "Session creation was blocked.");
+        return;
+      }
+      setSessionId(String(payload.id ?? payload.session_id));
+      setGateResult(`Session ${payload.id ?? payload.session_id} created after consent verification.`);
+      await refreshLiveBackendState();
+    } catch {
+      setGateResult("The backend API could not be reached.");
     }
   }
 
   const selectedProposal = useMemo(
     () => proposals.find((p) => p.id === selectedProposalId) ?? proposals[0] ?? null,
     [proposals, selectedProposalId]
-  );
-
-  const filteredLiterature = useMemo(() => {
-    return LITERATURE_ITEMS.filter((item) => {
-      const matchesFilter = litFilter === "all" || item.filterKey === litFilter;
-      const q = litQuery.trim().toLowerCase();
-      const matchesQuery = !q || item.title.toLowerCase().includes(q) || item.authors.toLowerCase().includes(q) || item.tags.some((t) => t.toLowerCase().includes(q));
-      return matchesFilter && matchesQuery;
-    });
-  }, [litFilter, litQuery]);
-
-  const activeLiterature = useMemo(
-    () => filteredLiterature.find((i) => i.id === selectedLitId) ?? filteredLiterature[0] ?? LITERATURE_ITEMS[0],
-    [filteredLiterature, selectedLitId]
   );
 
   if (!authenticated) {
@@ -607,6 +559,7 @@ export default function AegisResearchWorkbench() {
               <p className="mt-1 text-lg font-bold text-white">Deepak Reddy</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-300">AEGIS is designed and developed by Deepak Reddy, including the user interface, backend API, database integration, and research-governance workflows.</p>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium">
+                <a className="text-cyan-300 hover:underline" href="/about">Project overview ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER/AEGIS" target="_blank" rel="noreferrer">Source code ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://github.com/DeepakGIT-CYBER" target="_blank" rel="noreferrer">Developer profile ↗</a>
                 <a className="text-cyan-300 hover:underline" href="https://aegis-api-yxtu.onrender.com/docs" target="_blank" rel="noreferrer">Backend API docs ↗</a>
@@ -634,7 +587,7 @@ export default function AegisResearchWorkbench() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-slate-400">
                   <label className="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="accent-violet-600 rounded" /><span>Remember me</span></label>
-                  <button type="button" onClick={() => { setEmail("researcher@aegis.research"); setPassword("ChangeMe@2026"); setAuthError(""); }} className="text-indigo-400 hover:underline">Demo credentials</button>
+                  <span className="text-slate-500">Accounts are provisioned by the project administrator.</span>
                 </div>
                 {authError ? <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{authError}</p> : null}
                 <button type="submit" className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/50 transition">Sign In</button>
@@ -683,7 +636,7 @@ export default function AegisResearchWorkbench() {
     { label: "Bootstrap Live Study (SQLite)", action: () => { handleBootstrapLiveStudy(); } },
   ].filter((c) => c.label.toLowerCase().includes(cmdFilter.trim().toLowerCase()));
 
-  const activePoint = TREND_SERIES[hoveredPointIdx] ?? TREND_SERIES[4];
+  const activePoint = TREND_SERIES[hoveredPointIdx] ?? null;
   const displayTrace = selectedTrace ?? chatTurns[2]?.trace;
 
   return (
@@ -736,11 +689,11 @@ export default function AegisResearchWorkbench() {
 
           <div className="rounded-xl border border-slate-800 bg-[#0b152c] p-3 text-xs space-y-2">
             <div className="flex items-center justify-between">
-              <span className={apiOnline ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>● {apiOnline ? "SQLite API Live" : "API Offline"}</span>
-              <span className="text-slate-400">{telemetry.avg_latency_ms}ms</span>
+              <span className={apiOnline ? "text-emerald-400 font-semibold" : "text-amber-400 font-semibold"}>● {apiOnline ? "API Connected" : "API Offline"}</span>
+              <span className="text-slate-400">{telemetry.avg_latency_ms > 0 ? `${telemetry.avg_latency_ms}ms` : "Latency not measured"}</span>
             </div>
             <p className="text-slate-300 line-clamp-2">{activityMessage}</p>
-            <button type="button" onClick={() => setAuthenticated(false)} className="text-violet-400 hover:underline font-medium">Sign out</button>
+            <button type="button" onClick={() => { window.localStorage.removeItem("aegis_access_token"); window.sessionStorage.removeItem("aegis_access_token"); setActiveAccount(null); setAuthenticated(false); }} className="text-violet-400 hover:underline font-medium">Sign out</button>
           </div>
         </aside>
 
@@ -753,29 +706,29 @@ export default function AegisResearchWorkbench() {
                     <h1 className="text-2xl sm:text-3xl font-bold text-white">Command Centre</h1>
                     <p className="text-sm text-slate-400">Research overview and system status</p>
                   </div>
-                  <span className="rounded-lg border border-slate-800 bg-[#0b152d] px-3.5 py-1.5 text-xs font-medium text-slate-200">Mon, 10 Dec 2026</span>
+                  <span className="rounded-lg border border-slate-800 bg-[#0b152d] px-3.5 py-1.5 text-xs font-medium text-slate-200">Live API data</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                   <div className="rounded-xl border border-cyan-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">Study Progress</p>
-                    <p className="mt-2 text-3xl font-bold text-white">68%</p>
-                    <p className="mt-1.5 text-xs font-semibold text-emerald-400">● On track • {telemetry.projects_count} DB studies</p>
+                    <p className="text-xs text-slate-400">Recorded Projects</p>
+                    <p className="mt-2 text-3xl font-bold text-white">{telemetry.projects_count}</p>
+                    <p className="mt-1.5 text-xs text-slate-400">Projects stored in the connected database</p>
                   </div>
                   <div className="rounded-xl border border-indigo-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">Participants</p>
-                    <p className="mt-2 text-3xl font-bold text-white">{248 + telemetry.sessions_count}</p>
-                    <p className="mt-1.5 text-xs text-slate-400">(enrolled • {telemetry.sessions_count} live sessions)</p>
+                    <p className="text-xs text-slate-400">Recorded Sessions</p>
+                    <p className="mt-2 text-3xl font-bold text-white">{telemetry.sessions_count}</p>
+                    <p className="mt-1.5 text-xs text-slate-400">Sessions stored in the connected database</p>
                   </div>
                   <div className="rounded-xl border border-emerald-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">System Health</p>
+                    <p className="text-xs text-slate-400">Verified Guardrail Test Rate</p>
                     <p className="mt-2 text-3xl font-bold text-white">{telemetry.guardrail_pass_rate}%</p>
-                    <p className="mt-1.5 text-xs font-semibold text-emerald-400">● Healthy • {telemetry.audit_events_count} audits</p>
+                    <p className="mt-1.5 text-xs text-slate-400">No automated guardrail test results are recorded yet</p>
                   </div>
                   <div className="rounded-xl border border-violet-500/30 bg-[#0b152d] p-5">
-                    <p className="text-xs text-slate-400">Next Milestone</p>
-                    <p className="mt-2 text-2xl font-bold text-white">14 Dec 2026</p>
-                    <p className="mt-1.5 text-xs text-slate-400">Task Review</p>
+                    <p className="text-xs text-slate-400">AI Model Status</p>
+                    <p className="mt-2 text-2xl font-bold text-white">{telemetry.ollama_online ? "Online" : "Unavailable"}</p>
+                    <p className="mt-1.5 text-xs text-slate-400">Ollama endpoint connectivity</p>
                   </div>
                 </div>
 
@@ -866,11 +819,11 @@ export default function AegisResearchWorkbench() {
                   </div>
 
                   <div className="rounded-xl border border-violet-500/30 bg-[#0b152d] p-4 space-y-2 text-xs">
-                    <div className="flex items-center justify-between"><span className="font-bold text-white">RAG &amp; Guardrail Trace</span><span className="text-emerald-400 font-semibold">{displayTrace?.latencyMs ?? 11.4} ms</span></div>
-                    <p className="text-slate-400">Provider: <span className="text-slate-200">{displayTrace?.provider}</span></p>
-                    {(displayTrace?.guardrails ?? []).map((g) => (
+                    <div className="flex items-center justify-between"><span className="font-bold text-white">AI Response Trace</span><span className="text-slate-300 font-semibold">{displayTrace && displayTrace.latencyMs > 0 ? `${displayTrace.latencyMs} ms` : "Not measured"}</span></div>
+                    <p className="text-slate-400">Provider: <span className="text-slate-200">{displayTrace?.provider ?? "No AI request yet"}</span></p>
+                    {displayTrace?.guardrails.length ? displayTrace.guardrails.map((g) => (
                       <div key={g.rule} className="flex justify-between rounded bg-[#070f23] px-2.5 py-1 border border-slate-800"><span>{g.rule}</span><span className="text-emerald-400 font-semibold">{g.status}</span></div>
-                    ))}
+                    )) : <p className="text-slate-400">No independently verified guardrail evaluation is available.</p>}
                   </div>
                 </div>
               </section>
@@ -883,7 +836,7 @@ export default function AegisResearchWorkbench() {
                     <h1 className="text-2xl font-bold text-white">Memory &amp; Control Lab</h1>
                     <p className="text-xs text-slate-400">Inspect, correct and manage AI memory</p>
                   </div>
-                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">● {apiOnline ? "SQLite Synced" : "Simulation Mode"}</span>
+                  <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">● {apiOnline ? "API Connected · SQLite" : "API Offline"}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -958,14 +911,11 @@ export default function AegisResearchWorkbench() {
                   </div>
 
                   <div className="rounded-xl border border-slate-800 bg-[#070f23] p-4 space-y-3 text-sm">
-                    <h2 className="text-sm font-bold text-white">Study Lifecycle</h2>
-                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-emerald-300 font-semibold">✓ Design Complete</span><span className="text-slate-400">Ready</span></div>
-                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-emerald-300 font-semibold">✓ Review Approved</span><span className="text-slate-400">Locked</span></div>
-                    <div className="rounded-lg bg-[#0b152d] p-3 border border-indigo-500/40 space-y-1.5 text-xs">
-                      <div className="flex justify-between"><span className="text-indigo-300 font-semibold">● Running...</span><span className="text-white font-bold">{studyRunningPct}%</span></div>
-                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden"><div className="h-full bg-violet-500" style={{ width: `${studyRunningPct}%` }} /></div>
-                    </div>
-                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-slate-400">Analysis Pending</span><span className="text-slate-500">Queued</span></div>
+                    <h2 className="text-sm font-bold text-white">Study Lifecycle — live records</h2>
+                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-slate-300">Protocol approval</span><span className="text-slate-400">Not verified</span></div>
+                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-slate-300">Ethics approval</span><span className="text-slate-400">Not recorded</span></div>
+                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-slate-300">Recorded sessions</span><span className="text-white font-semibold">{telemetry.sessions_count}</span></div>
+                    <div className="rounded-lg bg-[#0b152d] p-3 border border-slate-800 flex justify-between text-xs"><span className="text-slate-300">Recorded task scores</span><span className="text-white font-semibold">{liveAnalytics.total_records}</span></div>
                   </div>
                 </div>
               </section>
@@ -1002,7 +952,7 @@ export default function AegisResearchWorkbench() {
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
                       <span className="font-bold text-white">Performance Trend ({analyticsRange})</span>
                       <div className="flex items-center gap-4">
-                        <span>Selected ({activePoint.day}): Comprehension {activePoint.comprehension}% | Task Success {activePoint.taskSuccess}%</span>
+                        <span>{activePoint ? `Selected (${activePoint.day}): Comprehension ${activePoint.comprehension}% | Task Success ${activePoint.taskSuccess}%` : "No recorded study data yet. Trend charts will appear after verified scores are entered."}</span>
                         <label className="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" checked={showTaskSuccessLine} onChange={(e) => setShowTaskSuccessLine(e.target.checked)} className="accent-violet-600" /><span>Task Success</span></label>
                       </div>
                     </div>
@@ -1083,30 +1033,15 @@ export default function AegisResearchWorkbench() {
               <section className="rounded-xl border border-slate-800 bg-[#0b152d] p-5 space-y-5">
                 <div>
                   <h1 className="text-2xl font-bold text-white">Literature &amp; Evidence Hub</h1>
-                  <p className="text-xs text-slate-400">Find and explore research evidence</p>
+                  <p className="text-xs text-slate-400">A workspace for verified, traceable research sources</p>
                 </div>
-                <div className="flex gap-2">
-                  <input type="text" value={litQuery} onChange={(e) => setLitQuery(e.target.value)} placeholder="Search by keyword, author or topic..." className="flex-1 rounded-lg border border-slate-700 bg-[#070f23] px-3.5 py-2 text-sm text-white outline-none" />
-                  <button type="button" onClick={() => setLitQuery("")} className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white">Search</button>
-                </div>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  {[
-                    ["all", "All (124)"],
-                    ["papers", "Key Papers (42)"],
-                    ["reviews", "Reviews (38)"],
-                    ["reports", "Reports (44)"],
-                  ].map(([k, lbl]) => (
-                    <button key={k} type="button" onClick={() => setLitFilter(k as "all" | "papers" | "reviews" | "reports")} className={`rounded-lg px-3 py-1.5 font-semibold ${litFilter === k ? "bg-violet-600 text-white" : "bg-[#070f23] border border-slate-800 text-slate-300"}`}>{lbl}</button>
-                  ))}
-                </div>
-                <div className="rounded-xl border border-slate-800 bg-[#070f23] p-5 space-y-3">
-                  <h2 className="text-lg font-bold text-white">{activeLiterature.title}</h2>
-                  <p className="text-xs text-indigo-300">{activeLiterature.authors}</p>
-                  <p className="text-sm text-slate-300">{activeLiterature.summary}</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                    <div className="flex flex-wrap gap-1.5">{activeLiterature.tags.map((tg) => (<span key={tg} className="rounded-md bg-indigo-500/20 border border-indigo-500/30 px-2.5 py-0.5 text-xs text-indigo-200">{tg}</span>))}</div>
-                    <button type="button" onClick={() => setSelectedLitId(activeLiterature.id === "lit-1" ? "lit-2" : "lit-1")} className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white">Next Evidence →</button>
-                  </div>
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
+                  <h2 className="text-base font-semibold text-amber-100">No verified literature sources have been added.</h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-300">
+                    The earlier sample entries were removed because they were not connected to a validated bibliography.
+                    Add real publications with DOI or publisher links, authors, publication details, and review notes before
+                    using this area as research evidence. AEGIS does not invent citations.
+                  </p>
                 </div>
               </section>
             ) : null}
@@ -1141,11 +1076,12 @@ export default function AegisResearchWorkbench() {
 
                     {govTab === "consent" ? (
                       <div className="space-y-3">
-                        <h2 className="text-sm font-bold text-white">Consent Gate Verification</h2>
+                        <h2 className="text-sm font-bold text-white">Consent Gate Verification</h2><p className="text-amber-300">Test records only — never treat this control as proof of participant consent.</p>
                         <div className="flex flex-wrap gap-2">
                           <input value={consentCode} onChange={(e) => setConsentCode(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0b152d] px-3 py-1.5 text-white" />
-                          <select value={consentStatus} onChange={(e) => setConsentStatus(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0b152d] px-3 py-1.5 text-white"><option>GRANTED</option><option>WITHDRAWN</option></select>
-                          <button type="button" onClick={handleTestConsentGate} className="rounded-lg bg-violet-600 px-3.5 py-1.5 font-semibold text-white">Test Scored Gate</button>
+                          <select value={consentStatus} onChange={(e) => setConsentStatus(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0b152d] px-3 py-1.5 text-white"><option>PENDING</option><option>GRANTED</option><option>WITHDRAWN</option></select>
+                          <button type="button" onClick={handleTestConsentGate} className="rounded-lg bg-violet-600 px-3.5 py-1.5 font-semibold text-white">Record &amp; Test Consent</button>
+                          <button type="button" onClick={handleCreateConsentedSession} disabled={!projectId || consentStatus !== "GRANTED"} className="rounded-lg border border-emerald-500/40 px-3.5 py-1.5 font-semibold text-emerald-200 disabled:opacity-40">Create Consented Session</button>
                         </div>
                         {gateResult ? <p className="text-emerald-300 font-semibold">{gateResult}</p> : null}
                       </div>
