@@ -446,22 +446,60 @@ export default function AegisResearchWorkbench() {
   }
 
   async function handleTestConsentGate() {
-    const pid = projectId.startsWith("proj-") ? projectId : "proj-default";
+    if (!projectId) {
+      setGateResult("Create a project first.");
+      return;
+    }
+    const pid = projectId;
     try {
-      await apiFetch(`${API_BASE}/api/v1/consents`, {
+      const consentRes = await apiFetch(`${API_BASE}/api/v1/consents`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode, consent_version: "v1.0", status: consentStatus }),
       });
-      const gRes = await apiFetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
+      if (!consentRes.ok) {
+        const error = await consentRes.json().catch(() => ({}));
+        setGateResult(error.detail || "Consent record could not be saved.");
+        return;
+      }
+      const gateRes = await apiFetch(`${API_BASE}/api/v1/sessions/scored-gate-check`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project_id: pid, pseudonym_code: consentCode }),
       });
-      setGateResult(gRes.ok ? `ALLOWED (${consentCode} = ${consentStatus})` : `BLOCKED 403 (${consentCode} = ${consentStatus})`);
+      setGateResult(gateRes.ok ? `ALLOWED (${consentCode} = ${consentStatus})` : `BLOCKED (${consentCode} = ${consentStatus})`);
       await refreshLiveBackendState();
     } catch {
-      setGateResult("Backend :8000 unreachable");
+      setGateResult("The backend API could not be reached.");
+    }
+  }
+
+  async function handleCreateConsentedSession() {
+    if (!projectId || consentStatus !== "GRANTED") {
+      setGateResult("Create a project and record GRANTED consent before creating a session.");
+      return;
+    }
+    try {
+      const response = await apiFetch(`${API_BASE}/api/v1/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          project_id: projectId,
+          participant_label: "pseudonymised-participant",
+          pseudonym_code: consentCode,
+          scenario: scenarioText,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setGateResult(payload.detail || "Session creation was blocked.");
+        return;
+      }
+      setSessionId(String(payload.id ?? payload.session_id));
+      setGateResult(`Session ${payload.id ?? payload.session_id} created after consent verification.`);
+      await refreshLiveBackendState();
+    } catch {
+      setGateResult("The backend API could not be reached.");
     }
   }
 
@@ -1025,7 +1063,8 @@ export default function AegisResearchWorkbench() {
                         <div className="flex flex-wrap gap-2">
                           <input value={consentCode} onChange={(e) => setConsentCode(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0b152d] px-3 py-1.5 text-white" />
                           <select value={consentStatus} onChange={(e) => setConsentStatus(e.target.value)} className="rounded-lg border border-slate-700 bg-[#0b152d] px-3 py-1.5 text-white"><option>PENDING</option><option>GRANTED</option><option>WITHDRAWN</option></select>
-                          <button type="button" onClick={handleTestConsentGate} className="rounded-lg bg-violet-600 px-3.5 py-1.5 font-semibold text-white">Test Scored Gate</button>
+                          <button type="button" onClick={handleTestConsentGate} className="rounded-lg bg-violet-600 px-3.5 py-1.5 font-semibold text-white">Record &amp; Test Consent</button>
+                          <button type="button" onClick={handleCreateConsentedSession} disabled={!projectId || consentStatus !== "GRANTED"} className="rounded-lg border border-emerald-500/40 px-3.5 py-1.5 font-semibold text-emerald-200 disabled:opacity-40">Create Consented Session</button>
                         </div>
                         {gateResult ? <p className="text-emerald-300 font-semibold">{gateResult}</p> : null}
                       </div>
