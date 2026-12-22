@@ -51,8 +51,18 @@ finally { Pop-Location }
 
 Write-Host "All configured checks passed." -ForegroundColor Green
 if ($StartLocal) {
+  $EnvFile = Join-Path $Backend ".env"
+  if (-not (Test-Path $EnvFile)) {
+    $AdminEmail = Read-Host "Administrator email for this local AEGIS instance"
+    $AdminName = Read-Host "Administrator display name"
+    $Bootstrap = Join-Path $Backend "scripts\bootstrap_security.py"
+    & $Python $Bootstrap --email $AdminEmail --name $AdminName --role admin
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $EnvFile)) {
+      throw "Local security provisioning failed. No server was started."
+    }
+  }
   Write-Host "Starting backend and frontend in separate PowerShell windows..."
   Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Backend'; .\.venv\Scripts\Activate.ps1; [Environment]::SetEnvironmentVariable('PYTHONPATH',(Get-Location).Path,'Process'); uvicorn app.main:app --reload --host 127.0.0.1 --port 8000"
   Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$Frontend'; [Environment]::SetEnvironmentVariable('NEXT_PUBLIC_API_BASE_URL','http://127.0.0.1:8000','Process'); npm run dev"
-  Write-Host "Open http://localhost:3000. Configure AEGIS_USERS_JSON and AEGIS_AUTH_SECRET before signing in." -ForegroundColor Yellow
+  Write-Host "Open http://localhost:3000 and sign in with the account you just provisioned." -ForegroundColor Green
 }
