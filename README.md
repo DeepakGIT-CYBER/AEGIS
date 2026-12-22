@@ -149,26 +149,26 @@ Use the **`master` branch** for the merged AEGIS 3.0.0 release. The `aegis-v3.1-
 
 Requirements: Git, Python 3.11+, Node.js 22+, npm, and Visual Studio Code.
 
-1. Open PowerShell. **If you are creating a fresh copy**, clone into a folder that does not already exist:
+1. Open PowerShell. **For a fresh installation**, clone the released `master` branch into a folder that does not already exist:
 
 ```powershell
-git clone --single-branch --branch aegis-v3.1-upgrade https://github.com/DeepakGIT-CYBER/AEGIS.git D:\AEGIS
-cd D:\AEGIS
+git clone --single-branch --branch master https://github.com/DeepakGIT-CYBER/AEGIS.git D:\AEGIS
+Set-Location D:\AEGIS
 code .
 ```
 
-If `D:\AEGIS` already exists, **do not run git clone again**. Open that existing folder in VS Code, then update it safely:
+If `D:\AEGIS` already exists, **do not clone over it**. Open the existing folder and update it from the release branch:
 
 ```powershell
-cd D:\AEGIS
-git status
+Set-Location D:\AEGIS
+git status --short --branch
 git fetch origin
-git switch aegis-v3.1-upgrade
-git pull --ff-only origin aegis-v3.1-upgrade
+git switch master
+git pull --ff-only origin master
 code .
 ```
 
-If the branch is not yet present locally, use `git switch --track -c aegis-v3.1-upgrade origin/aegis-v3.1-upgrade` instead of the `git switch` line above. If `git status` shows work you need to keep, commit or back it up before switching branches.
+If Git reports local changes that would be overwritten, stop and back them up before switching branches. Do not delete untracked files or recovery backups to force an update. The historical `aegis-v3.1-upgrade` branch is retained for reference; `master` is the released branch.
 
 2. **Run the one-command local setup and launch helper** from the repository root:
 
